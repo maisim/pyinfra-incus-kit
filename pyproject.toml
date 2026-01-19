@@ -1,0 +1,71 @@
+[project]
+name = "pyinfra-incus"
+version = "0.1.0"
+description = "pyinfra-incus is a pyinfra deploy to install and configure incus"
+authors = [
+    { name = "Simon Maillard", email = "simon@ogesta.fr" }
+]
+dependencies = [
+    "pyinfra>=3.0",
+]
+readme = "README.md"
+requires-python = ">= 3.10"
+
+keywords = ["pyinfra", "incus", "lxc", "infrastructure"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: System Administrators",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+]
+
+[project.entry-points."pyinfra.connectors"]
+incus = "pyinfra_incus.connectors.incus:IncusConnector"
+lxc = "pyinfra_incus.connectors.incus:LXCConnector"
+incusssh = "pyinfra_incus.connectors.incus:IncusSSHConnector"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+
+[tool.coverage.run]
+branch = true
+omit = ["*/tests/*"]
+
+[tool.coverage.report]
+show_missing = true
+# fail_under = 100
+
+[tool.coverage.html]
+directory = "htmlcov"
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.lint]
+select = ["E", "F", "W", "I", "N"]
+
+[tool.mypy]
+enable_incomplete_feature = ["Unpack"]
+
+[dependency-groups]
+dev = [
+    "coverage>=7.13.1",
+    "detect-secrets>=1.4.0",
+    "mypy>=1.19.1",
+    "pre-commit>=3.5.0",
+    "pytest>=9.0.2",
+    "pytest-cov>=7.0.0",
+    "ruff>=0.14.13",
+    "types-click>=7.1.8",
+    "types-setuptools>=80.9.0.20251223",
+    "types-six>=1.17.0.20251009",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests",]
