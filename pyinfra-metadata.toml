@@ -1,0 +1,21 @@
+"$schema" = "./pyinfra-metadata-schema-1.0.0.json"
+
+[pyinfra.plugins]
+
+[pyinfra.plugins."incus-connector"]
+name = "incus"
+path = "src/pyinfra_incus/connectors/incus.py"
+type = "connector"
+tags = ["containers"]
+
+[pyinfra.plugins."incus-ops"]
+name = "incus"
+path = "src/pyinfra_incus/operations.py"
+type = "operation"
+tags = ["containers"]
+
+[pyinfra.plugins."incus-facts"]
+name = "incus"
+path = "src/pyinfra_incus/facts.py"
+type = "fact"
+tags = ["containers"]

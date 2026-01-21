@@ -1,6 +1,6 @@
 [project]
 name = "pyinfra-incus"
-version = "0.1.0"
+version = "0.1.0a1"
 description = "pyinfra-incus is a pyinfra deploy to install and configure incus"
 authors = [
     { name = "Simon Maillard", email = "simon@ogesta.fr" }
@@ -13,7 +13,7 @@ requires-python = ">= 3.10"
 
 keywords = ["pyinfra", "incus", "lxc", "infrastructure"]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
     "Intended Audience :: System Administrators",
     "Operating System :: POSIX :: Linux",

@@ -1,5 +1,7 @@
 # pyinfra-incus
 
+> **⚠️ ALPHA RELEASE**: This project is currently in the **Alpha** stage. The API, operation arguments, and features are subject to change at any time without backward compatibility. Do not use in production environments.
+
 **pyinfra-incus** provides connectors, operations, and facts to manage **Linux Containers (Incus / LXC)** using [pyinfra](https://pyinfra.com/).
 
 It also includes a deploy script to **install and configure the Incus server** itself on Debian-based hosts.
