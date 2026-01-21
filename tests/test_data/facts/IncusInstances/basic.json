@@ -1,0 +1,22 @@
+{
+  "command": "incus list --format json",
+  "output": [
+    "[{\"name\": \"c1\", \"status\": \"Running\", \"type\": \"container\", \"architecture\": \"x86_64\", \"ephemeral\": false, \"profiles\": [\"default\"]}, {\"name\": \"v1\", \"status\": \"Stopped\", \"type\": \"virtual-machine\", \"profiles\": [\"default\"]}]"
+  ],
+  "fact": {
+    "c1": {
+      "name": "c1",
+      "status": "Running",
+      "type": "container",
+      "architecture": "x86_64",
+      "ephemeral": false,
+      "profiles": ["default"]
+    },
+    "v1": {
+      "name": "v1",
+      "status": "Stopped",
+      "type": "virtual-machine",
+      "profiles": ["default"]
+    }
+  }
+}

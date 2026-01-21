@@ -76,19 +76,20 @@ def test_operation_generation(op_name, filename, data_file):
                 return parse_value(fact_data["null"])
 
             # Try to match kwargs against keys
-            for key, val in fact_data.items():
-                if key is None or key == "null":
-                    continue
-                # key is string "arg=val,arg2=val2"
-                # We check if all kwargs matches
-                # This is a bit weak but sufficient for basic tests
-                match = True
-                for k, v in kwargs.items():
-                    if f"{k}={v}" not in key and f"{k}='{v}'" not in key:
-                        match = False
-                        break
-                if match:
-                    return parse_value(val)
+            if kwargs:
+                for key, val in fact_data.items():
+                    if key is None or key == "null":
+                        continue
+                    # key is string "arg=val,arg2=val2"
+                    # We check if all kwargs matches
+                    # This is a bit weak but sufficient for basic tests
+                    match = True
+                    for k, v in kwargs.items():
+                        if f"{k}={v}" not in key and f"{k}='{v}'" not in key:
+                            match = False
+                            break
+                    if match:
+                        return parse_value(val)
 
             # Case C: Fallback - if the dict itself IS the data (e.g. dict of items)
             # This is ambiguous. Ideally tests should structure facts carefully.

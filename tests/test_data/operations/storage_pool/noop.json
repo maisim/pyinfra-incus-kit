@@ -1,0 +1,17 @@
+{
+  "kwargs": {
+    "pool": "default",
+    "driver": "dir"
+  },
+  "facts": {
+    "IncusStoragePools": [
+      {
+        "name": "default",
+        "driver": "dir",
+        "config": { "source": "/var/lib/incus/storage-pools/default" }
+      }
+    ]
+  },
+  "commands": [],
+  "noop_description": "Incus storage pool default exists"
+}

@@ -1,0 +1,16 @@
+{
+  "kwargs": {
+    "profile": "default"
+  },
+  "facts": {
+    "IncusProfiles": {
+      "default": {
+        "name": "default",
+        "config": {},
+        "devices": {}
+      }
+    }
+  },
+  "commands": [],
+  "noop_description": "Incus profile default exists"
+}

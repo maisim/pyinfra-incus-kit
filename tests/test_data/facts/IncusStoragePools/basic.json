@@ -1,0 +1,17 @@
+{
+  "command": "incus storage list --format json",
+  "output": [
+    "[{\"name\": \"default\", \"driver\": \"dir\", \"config\": {\"source\": \"/var/lib/incus/storage-pools/default\"}, \"description\": \"Default storage pool\", \"status\": \"Created\"}]"
+  ],
+  "fact": [
+    {
+      "name": "default",
+      "driver": "dir",
+      "config": {
+        "source": "/var/lib/incus/storage-pools/default"
+      },
+      "description": "Default storage pool",
+      "status": "Created"
+    }
+  ]
+}

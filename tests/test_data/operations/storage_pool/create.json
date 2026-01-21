@@ -1,0 +1,11 @@
+{
+  "kwargs": {
+    "pool": "new-pool",
+    "driver": "zfs",
+    "source": "/dev/sdc"
+  },
+  "facts": {
+    "IncusStoragePools": []
+  },
+  "commands": ["incus storage create new-pool zfs source=/dev/sdc"]
+}

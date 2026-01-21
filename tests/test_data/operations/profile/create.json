@@ -1,0 +1,15 @@
+{
+  "kwargs": {
+    "profile": "web",
+    "config": { "limits.cpu": "2" },
+    "devices": { "eth0": { "type": "nic", "network": "incusbr0" } }
+  },
+  "facts": {
+    "IncusProfiles": {}
+  },
+  "commands": [
+    "incus profile create web",
+    "incus profile set web limits.cpu=2",
+    "incus profile device add web eth0 nic network=incusbr0"
+  ]
+}

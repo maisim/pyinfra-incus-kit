@@ -1,0 +1,15 @@
+{
+  "kwargs": {
+    "pool": "old-pool",
+    "present": false
+  },
+  "facts": {
+    "IncusStoragePools": [
+      {
+        "name": "old-pool",
+        "driver": "dir"
+      }
+    ]
+  },
+  "commands": ["incus storage delete old-pool"]
+}

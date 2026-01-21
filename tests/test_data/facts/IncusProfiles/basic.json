@@ -1,0 +1,21 @@
+{
+  "command": "incus profile list --format json",
+  "output": [
+    "[{\"name\": \"default\", \"config\": {}, \"description\": \"Default profile\", \"devices\": {\"root\": {\"path\": \"/\", \"pool\": \"default\", \"type\": \"disk\"}}, \"used_by\": []}]"
+  ],
+  "fact": {
+    "default": {
+      "name": "default",
+      "config": {},
+      "description": "Default profile",
+      "devices": {
+        "root": {
+          "path": "/",
+          "pool": "default",
+          "type": "disk"
+        }
+      },
+      "used_by": []
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "kwargs": {
+    "profile": "web",
+    "config": { "limits.memory": "4GB" }
+  },
+  "facts": {
+    "IncusProfiles": {
+      "web": {
+        "name": "web",
+        "config": { "limits.memory": "2GB" },
+        "devices": {}
+      }
+    }
+  },
+  "commands": ["incus profile set web limits.memory=4GB"]
+}
