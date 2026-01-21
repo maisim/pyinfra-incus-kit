@@ -45,6 +45,11 @@ def network(network: str, config: dict | None = None, present: bool = True):
                         yield StringCommand(
                             f"incus network set {network} {key}={shlex.quote(str(value))}"
                         )
+    else:
+        if current_network:
+            yield StringCommand(f"incus network delete {network}")
+        else:
+            host.noop(f"Network {network} does not exist")
 
 
 @operation()

@@ -1,0 +1,15 @@
+{
+  "kwargs": {
+    "network": "my-network-to-delete",
+    "present": false
+  },
+  "facts": {
+    "IncusNetworks": [
+      {
+        "name": "my-network-to-delete",
+        "type": "bridge"
+      }
+    ]
+  },
+  "commands": ["incus network delete my-network-to-delete"]
+}

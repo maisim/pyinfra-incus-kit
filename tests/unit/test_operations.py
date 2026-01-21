@@ -1,0 +1,155 @@
+import json
+import os
+import pytest
+import importlib
+from unittest.mock import patch
+from .util import FakeState, FakeHost, parse_value
+
+
+# Helper to locate the test_data directory
+def get_operation_tests():
+    base_dir = os.path.dirname(__file__)
+    data_dir = os.path.abspath(os.path.join(base_dir, "..", "test_data", "operations"))
+
+    tests = []
+    if not os.path.exists(data_dir):
+        return []
+
+    for op_name in os.listdir(data_dir):
+        op_dir = os.path.join(data_dir, op_name)
+        if not os.path.isdir(op_dir):
+            continue
+
+        for filename in os.listdir(op_dir):
+            if filename.endswith(".json"):
+                tests.append((op_name, filename, os.path.join(op_dir, filename)))
+    return tests
+
+
+@pytest.mark.parametrize("op_name, filename, data_file", get_operation_tests())
+def test_operation_generation(op_name, filename, data_file):
+    with open(data_file) as f:
+        data = json.load(f)
+
+    # 1. Prepare Fake State & Host
+    state = FakeState()
+    host = FakeHost()
+
+    # Load facts into a dict for lookup
+    # Structure: "FactClassName": data
+    facts_db = data.get("facts", {})
+    host.facts = facts_db
+
+    # 2. Define the get_fact side effect
+    def side_effect_get_fact(name_or_cls, **kwargs):
+        # Determine fact name (string)
+        if hasattr(name_or_cls, "__name__"):
+            fact_name = name_or_cls.__name__
+        else:
+            fact_name = str(name_or_cls)
+
+        # print(f"DEBUG: get_fact request: {fact_name} | kwargs: {kwargs}")
+
+        if fact_name in host.facts:
+            fact_data = host.facts[fact_name]
+
+            # Case A: Simple list/value (no args)
+            # JSON: "IncusNetworks": [...]
+            if not isinstance(fact_data, dict):
+                res = parse_value(fact_data)
+                # print(f"DEBUG: Returning list fact: {res}")
+                return res
+
+            # Case B: Dict with args mapping
+            # JSON: "SomeFact": { "arg=val": ..., None: ... }
+
+            # 1. Try exact kwarg match
+            # We construct a key like "arg1=val1" to look up in the dict.
+            # This is a naive implementation matching what we put in JSON manually.
+            # pyinfra facts usually take *args, **kwargs.
+
+            # If no kwargs provided, look for default
+            if not kwargs and None in fact_data:
+                return parse_value(fact_data[None])
+
+            if not kwargs and "null" in fact_data:
+                return parse_value(fact_data["null"])
+
+            # Try to match kwargs against keys
+            for key, val in fact_data.items():
+                if key is None or key == "null":
+                    continue
+                # key is string "arg=val,arg2=val2"
+                # We check if all kwargs matches
+                # This is a bit weak but sufficient for basic tests
+                match = True
+                for k, v in kwargs.items():
+                    if f"{k}={v}" not in key and f"{k}='{v}'" not in key:
+                        match = False
+                        break
+                if match:
+                    return parse_value(val)
+
+            # Case C: Fallback - if the dict itself IS the data (e.g. dict of items)
+            # This is ambiguous. Ideally tests should structure facts carefully.
+            # For now assume if no arg match found, return the whole dict?
+            # Or return None?
+            # Let's return the whole dict as fallback, hoping it's what was meant.
+            return parse_value(fact_data)
+
+        # print(f"DEBUG: Fact {fact_name} not found in DB keys: {list(host.facts.keys())}")
+        return None  # Fact not found
+
+    # Configure the mock
+    host.get_fact.side_effect = side_effect_get_fact
+
+    print(f"DEBUG: Host facts DB keys: {list(host.facts.keys())}")
+
+    # Patch the global context (pyinfra.context.state/host)
+    # AND patch the 'host' imported in the module we are testing
+    with patch("pyinfra.context.state", state), patch("pyinfra.context.host", host):
+        # Determine module/func
+        try:
+            if "." in op_name:
+                module_name, func_name = op_name.rsplit(".", 1)
+                module = importlib.import_module(module_name)
+                op_func = getattr(module, func_name)
+            else:
+                module = importlib.import_module("pyinfra_incus.operations")
+                op_func = getattr(module, op_name)
+        except (ImportError, AttributeError):
+            pytest.fail(f"Could not import operation {op_name}")
+
+        op_kwargs = data.get("kwargs", {})
+
+        # IMPORTANT: Patch the 'host' object inside the module itself
+        # This ensures 'host.get_fact' calls OUR mock, not the global proxy
+        with patch.object(module, "host", host):
+            op_func(**op_kwargs)
+
+            # 4. Collect Commands
+            if host not in state.ops or len(state.ops[host]) == 0:
+                commands = []
+            else:
+                # Get the last operation hash
+                op_hash = list(state.ops[host].keys())[-1]
+                op_data = state.ops[host][op_hash]
+                commands = list(op_data.command_generator())
+
+    # 5. Assertions
+    expected_commands = data.get("commands", [])
+
+    # Debug info if assertion fails
+    if len(commands) != len(expected_commands):
+        print(f"\nCommand count mismatch for {filename}:")
+        print(f"Expected: {expected_commands}")
+        print(
+            f"Got: {[cmd.get_raw_value() if hasattr(cmd, 'get_raw_value') else str(cmd) for cmd in commands]}"
+        )
+
+    assert len(commands) == len(expected_commands)
+
+    for i, cmd in enumerate(commands):
+        cmd_str = cmd.get_raw_value() if hasattr(cmd, "get_raw_value") else str(cmd)
+        target = expected_commands[i]
+        assert cmd_str == target

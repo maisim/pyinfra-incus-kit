@@ -1,0 +1,17 @@
+{
+  "command": "incus network list --format json",
+  "output": [
+    "[",
+    "  {",
+    "    \"name\": \"incusbr0\",",
+    "    \"type\": \"bridge\"",
+    "  }",
+    "]"
+  ],
+  "fact": [
+    {
+      "name": "incusbr0",
+      "type": "bridge"
+    }
+  ]
+}

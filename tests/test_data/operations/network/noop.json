@@ -1,0 +1,15 @@
+{
+  "kwargs": {
+    "network": "my-existing-network",
+    "present": true
+  },
+  "facts": {
+    "IncusNetworks": [
+      {
+        "name": "my-existing-network",
+        "type": "bridge"
+      }
+    ]
+  },
+  "commands": []
+}
