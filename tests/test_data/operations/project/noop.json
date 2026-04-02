@@ -1,0 +1,19 @@
+{
+  "kwargs": {
+    "project": "default",
+    "config": {
+      "features.images": "true"
+    }
+  },
+  "facts": {
+    "IncusProjects": {
+      "default": {
+        "name": "default",
+        "config": {
+          "features.images": "true"
+        }
+      }
+    }
+  },
+  "commands": []
+}

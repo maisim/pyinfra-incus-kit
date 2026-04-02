@@ -47,14 +47,12 @@ operations.storage_volume(
 )
 
 profile_name = host.data.get("incus_profile", "example-profile")
-profile_desc = host.data.get("incus_profile_desc", "Example profile created by pyinfra")
 profile_config = host.data.get("incus_profile_config", {"limits.memory": "1GiB"})
 
 # 4. Create a profile
 operations.profile(
     name=f"Create profile {profile_name}",
     profile=profile_name,
-    description=profile_desc,
     config=profile_config,
     devices={
         "eth0": {

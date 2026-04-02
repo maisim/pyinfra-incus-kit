@@ -1,0 +1,16 @@
+{
+  "command": "incus project list --format json",
+  "output": [
+    "[{\"name\": \"default\", \"description\": \"Default project\", \"config\": {\"features.images\": \"true\"}, \"used_by\": []}]"
+  ],
+  "fact": {
+    "default": {
+      "name": "default",
+      "description": "Default project",
+      "config": {
+        "features.images": "true"
+      },
+      "used_by": []
+    }
+  }
+}

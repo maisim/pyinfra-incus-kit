@@ -10,6 +10,7 @@ from .facts import (
     IncusInstances,
     IncusNetworks,
     IncusProfiles,
+    IncusProjects,
     IncusStoragePools,
     IncusStorageVolumes,
 )
@@ -50,6 +51,44 @@ def network(network: str, config: dict | None = None, present: bool = True):
             yield StringCommand(f"incus network delete {network}")
         else:
             host.noop(f"Network {network} does not exist")
+
+
+@operation()
+def project(project: str, config: dict | None = None, present: bool = True):
+    """
+    Manage Incus projects.
+
+    + project: name of the project
+    + config: dictionary of project configuration
+    + present: whether the project should exist
+    """
+    projects = host.get_fact(IncusProjects)
+    current_project = projects.get(project)
+
+    if present:
+        changed = current_project is None
+        project_config = {}
+
+        if current_project is None:
+            yield StringCommand(f"incus project create {project}")
+        else:
+            project_config = current_project.get("config", {})
+
+        if config:
+            for key, value in config.items():
+                if project_config.get(key) != str(value):
+                    changed = True
+                    yield StringCommand(
+                        f"incus project set {project} {key}={shlex.quote(str(value))}"
+                    )
+
+        if not changed:
+            host.noop(f"Incus project {project} exists and is up to date")
+    else:
+        if current_project:
+            yield StringCommand(f"incus project delete {project}")
+        else:
+            host.noop(f"Incus project {project} does not exist")
 
 
 @operation()
@@ -169,27 +208,60 @@ def profile(
                     )
             if devices:
                 for dev_name, dev_config in devices.items():
+                    dev_config = dict(dev_config)  # avoid mutating caller's dict
                     dev_type = dev_config.pop("type", None)
                     if not dev_type:
-                        continue  # Should fail or warn
+                        raise OperationError(
+                            f"Device type required to add device {dev_name} to profile {profile}"
+                        )
 
                     cmd = f"incus profile device add {profile} {dev_name} {dev_type}"
                     for k, v in dev_config.items():
                         cmd += f" {k}={shlex.quote(str(v))}"
                     yield StringCommand(cmd)
         else:
-            # Check/Update config
+            changed = False
+
+            # Update config keys that differ
             if config:
                 profile_config = current_profile.get("config", {})
                 for key, value in config.items():
                     if profile_config.get(key) != str(value):
+                        changed = True
                         yield StringCommand(
                             f"incus profile set {profile} {key}={shlex.quote(str(value))}"
                         )
 
-            # Simple check for devices logic would be complex, omitting for brevity in this iteration
+            # Update devices: add missing ones, set differing keys on existing ones
+            if devices:
+                current_devices = current_profile.get("devices", {})
+                for dev_name, dev_config in devices.items():
+                    dev_config = dict(dev_config)  # avoid mutating caller's dict
+                    dev_type = dev_config.pop("type", None)
+                    current_dev = current_devices.get(dev_name)
+                    if current_dev is None:
+                        if not dev_type:
+                            raise OperationError(
+                                f"Device type required to add device {dev_name} to profile {profile}"
+                            )
+                        cmd = (
+                            f"incus profile device add {profile} {dev_name} {dev_type}"
+                        )
+                        for k, v in dev_config.items():
+                            cmd += f" {k}={shlex.quote(str(v))}"
+                        changed = True
+                        yield StringCommand(cmd)
+                    else:
+                        for k, v in dev_config.items():
+                            if current_dev.get(k) != str(v):
+                                changed = True
+                                yield StringCommand(
+                                    f"incus profile device set {profile} {dev_name}"
+                                    f" {k}={shlex.quote(str(v))}"
+                                )
 
-            host.noop(f"Incus profile {profile} exists")
+            if not changed:
+                host.noop(f"Incus profile {profile} exists and is up to date")
     else:
         if current_profile:
             yield StringCommand(f"incus profile delete {profile}")

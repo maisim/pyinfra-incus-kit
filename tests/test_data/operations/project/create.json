@@ -1,0 +1,15 @@
+{
+  "kwargs": {
+    "project": "odoo-preprod",
+    "config": {
+      "features.images": "false"
+    }
+  },
+  "facts": {
+    "IncusProjects": {}
+  },
+  "commands": [
+    "incus project create odoo-preprod",
+    "incus project set odoo-preprod features.images=false"
+  ]
+}

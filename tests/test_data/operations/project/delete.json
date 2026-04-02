@@ -1,0 +1,15 @@
+{
+  "kwargs": {
+    "project": "odoo-preprod",
+    "present": false
+  },
+  "facts": {
+    "IncusProjects": {
+      "odoo-preprod": {
+        "name": "odoo-preprod",
+        "config": {}
+      }
+    }
+  },
+  "commands": ["incus project delete odoo-preprod"]
+}

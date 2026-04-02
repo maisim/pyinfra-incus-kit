@@ -1,0 +1,19 @@
+{
+  "kwargs": {
+    "project": "odoo-preprod",
+    "config": {
+      "features.images": "true"
+    }
+  },
+  "facts": {
+    "IncusProjects": {
+      "odoo-preprod": {
+        "name": "odoo-preprod",
+        "config": {
+          "features.images": "false"
+        }
+      }
+    }
+  },
+  "commands": ["incus project set odoo-preprod features.images=true"]
+}

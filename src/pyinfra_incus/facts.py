@@ -11,6 +11,8 @@ class IncusNetworks(FactBase):
     Returns a list of incus networks.
     """
 
+    default = list
+
     def command(self) -> str:
         return "incus network list --format json"
 
@@ -25,6 +27,8 @@ class IncusStoragePools(FactBase):
     """
     Returns a list of incus storage pools.
     """
+
+    default = list
 
     def command(self) -> str:
         return "incus storage list --format json"
@@ -41,6 +45,8 @@ class IncusStorageVolumes(FactBase):
     Returns a list of incus storage volumes for a specific pool.
     """
 
+    default = list
+
     def requires_command(self, pool: str) -> str:
         return "incus"
 
@@ -56,6 +62,8 @@ class IncusProfiles(FactBase):
     Returns a dict of incus profiles.
     """
 
+    default = dict
+
     def command(self) -> str:
         return "incus profile list --format json"
 
@@ -67,10 +75,30 @@ class IncusProfiles(FactBase):
         return {profile["name"]: profile for profile in profiles_list}
 
 
+class IncusProjects(FactBase):
+    """
+    Returns a dict of incus projects.
+    """
+
+    default = dict
+
+    def command(self) -> str:
+        return "incus project list --format json"
+
+    def requires_command(self) -> str:
+        return "incus"
+
+    def process(self, output: Iterable[str]):
+        projects_list = json.loads("".join(output))
+        return {project["name"]: project for project in projects_list}
+
+
 class IncusInstances(FactBase):
     """
     Returns a dict of incus instances.
     """
+
+    default = dict
 
     def command(self) -> str:
         return "incus list --format json"
@@ -87,6 +115,8 @@ class IncusImages(FactBase):
     """
     Returns a list of incus images.
     """
+
+    default = list
 
     def command(self) -> str:
         return "incus image list --format json"

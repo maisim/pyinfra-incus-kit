@@ -578,10 +578,16 @@ class IncusSSHConnector(BaseConnector):
         except ValueError:
             raise InventoryError("Invalid format, expected user@host:instance")
 
+        ssh_user = None
+        ssh_hostname = hostname
+        if "@" in hostname:
+            ssh_user, ssh_hostname = hostname.rsplit("@", 1)
+
         yield (
             f"@incusssh/{hostname}:{instance}",
             {
-                "ssh_hostname": hostname,
+                "ssh_hostname": ssh_hostname,
+                "ssh_user": ssh_user,
                 "incus_name": instance,
             },
             ["@incusssh"],
