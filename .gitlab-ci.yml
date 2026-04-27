@@ -1,0 +1,77 @@
+# GitLab CI/CD pipeline.
+#
+# Stages:
+#   * lint    -- pre-commit (ruff, black, mypy, gitleaks, ...)
+#   * test    -- pytest under uv
+#   * build   -- produce sdist + wheel into dist/
+#   * publish -- upload to the project's PyPI registry
+#                (every push to default branch publishes a .dev${PIPELINE_IID}
+#                version; tagged commits publish the literal version)
+#
+# Consumers install the published wheel from:
+#   https://gitlab.ogesta.fr/api/v4/projects/${CI_PROJECT_ID}/packages/pypi/simple
+#
+# A CI_JOB_TOKEN is sufficient to publish into the *current* project's
+# package registry.
+
+stages:
+  - lint
+  - test
+  - build
+  - publish
+
+default:
+  image: ghcr.io/astral-sh/uv:python3.12-bookworm-slim
+  cache:
+    key:
+      files:
+        - uv.lock
+    paths:
+      - .uv-cache/
+      - .pre-commit-cache/
+  before_script:
+    - export UV_CACHE_DIR=.uv-cache
+    - export UV_LINK_MODE=copy
+    - export PRE_COMMIT_HOME=.pre-commit-cache
+
+lint:
+  stage: lint
+  script:
+    - uv sync --group dev
+    - uv run pre-commit run --all-files
+
+test:
+  stage: test
+  script:
+    - uv sync --group dev
+    - uv run pytest -q
+
+build:
+  stage: build
+  script:
+    - |
+      if [ -z "$CI_COMMIT_TAG" ]; then
+        sed -i -E "s/^version = \"([0-9.]+)\"/version = \"\\1.dev${CI_PIPELINE_IID}\"/" pyproject.toml
+      fi
+    - grep '^version' pyproject.toml
+    - uv build
+    - ls -la dist/
+  artifacts:
+    paths:
+      - dist/
+    expire_in: 1 week
+
+publish:
+  stage: publish
+  needs:
+    - job: build
+      artifacts: true
+  rules:
+    - if: "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH"
+    - if: "$CI_COMMIT_TAG"
+  script:
+    - uv publish
+      --publish-url "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/pypi"
+      --username gitlab-ci-token
+      --password "${CI_JOB_TOKEN}"
+      dist/*
