@@ -61,9 +61,7 @@ def verify_resource(op_name, resource_id, config_check=None):
         assert res.returncode == 0
         if config_check:
             for key, value in config_check.items():
-                assert (
-                    f'{key}: "{value}"' in res.stdout or f"{key}: {value}" in res.stdout
-                )
+                assert f'{key}: "{value}"' in res.stdout or f"{key}: {value}" in res.stdout
 
     elif op_name == "storage_pool":
         res = run_incus(f"storage show {resource_id}")
@@ -163,10 +161,7 @@ class TestIncusOperations:
             },
         )
         res = run_incus(f"project show {project_name}")
-        assert (
-            'features.images: "true"' in res.stdout
-            or "features.images: true" in res.stdout
-        )
+        assert 'features.images: "true"' in res.stdout or "features.images: true" in res.stdout
 
         run_pyinfra(target_host, "project", {"project": project_name, "present": False})
         assert run_incus(f"project show {project_name}").returncode != 0
@@ -228,9 +223,7 @@ class TestIncusOperations:
         image = "images:alpine/edge"
 
         # Cleanup
-        run_pyinfra(
-            target_host, "instance", {"instance": instance_name, "present": False}
-        )
+        run_pyinfra(target_host, "instance", {"instance": instance_name, "present": False})
 
         # Create
         run_pyinfra(
@@ -252,9 +245,7 @@ class TestIncusOperations:
         assert "Status: RUNNING" in res.stdout
 
         # Delete
-        run_pyinfra(
-            target_host, "instance", {"instance": instance_name, "present": False}
-        )
+        run_pyinfra(target_host, "instance", {"instance": instance_name, "present": False})
         assert run_incus(f"info {instance_name}").returncode != 0
 
 

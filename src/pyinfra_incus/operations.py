@@ -43,9 +43,7 @@ def network(network: str, config: dict | None = None, present: bool = True):
                 current_config = current_network.get("config", {})
                 for key, value in config.items():
                     if current_config.get(key) != str(value):
-                        yield StringCommand(
-                            f"incus network set {network} {key}={shlex.quote(str(value))}"
-                        )
+                        yield StringCommand(f"incus network set {network} {key}={shlex.quote(str(value))}")
     else:
         if current_network:
             yield StringCommand(f"incus network delete {network}")
@@ -78,9 +76,7 @@ def project(project: str, config: dict | None = None, present: bool = True):
             for key, value in config.items():
                 if project_config.get(key) != str(value):
                     changed = True
-                    yield StringCommand(
-                        f"incus project set {project} {key}={shlex.quote(str(value))}"
-                    )
+                    yield StringCommand(f"incus project set {project} {key}={shlex.quote(str(value))}")
 
         if not changed:
             host.noop(f"Incus project {project} exists and is up to date")
@@ -146,9 +142,7 @@ def storage_volume(
     """
     volumes = host.get_fact(IncusStorageVolumes, pool=pool)
     # We only care about custom volumes
-    current_volume = next(
-        (v for v in volumes if v["name"] == volume and v.get("type") == "custom"), None
-    )
+    current_volume = next((v for v in volumes if v["name"] == volume and v.get("type") == "custom"), None)
 
     if present:
         if current_volume is None:
@@ -168,9 +162,7 @@ def storage_volume(
                 current_config = current_volume.get("config", {})
                 for key, value in config.items():
                     if current_config.get(key) != str(value):
-                        yield StringCommand(
-                            f"incus storage volume set {pool} {volume} {key}={shlex.quote(str(value))}"
-                        )
+                        yield StringCommand(f"incus storage volume set {pool} {volume} {key}={shlex.quote(str(value))}")
 
             host.noop(f"Incus storage volume {volume} exists in pool {pool}")
     else:
@@ -207,17 +199,13 @@ def profile(
             yield StringCommand(f"incus profile create{project_flag} {profile}")
             if config:
                 for key, value in config.items():
-                    yield StringCommand(
-                        f"incus profile set{project_flag} {profile} {key}={shlex.quote(str(value))}"
-                    )
+                    yield StringCommand(f"incus profile set{project_flag} {profile} {key}={shlex.quote(str(value))}")
             if devices:
                 for dev_name, dev_config in devices.items():
                     dev_config = dict(dev_config)  # avoid mutating caller's dict
                     dev_type = dev_config.pop("type", None)
                     if not dev_type:
-                        raise OperationError(
-                            f"Device type required to add device {dev_name} to profile {profile}"
-                        )
+                        raise OperationError(f"Device type required to add device {dev_name} to profile {profile}")
 
                     cmd = f"incus profile device add{project_flag} {profile} {dev_name} {dev_type}"
                     for k, v in dev_config.items():
@@ -245,9 +233,7 @@ def profile(
                     current_dev = current_devices.get(dev_name)
                     if current_dev is None:
                         if not dev_type:
-                            raise OperationError(
-                                f"Device type required to add device {dev_name} to profile {profile}"
-                            )
+                            raise OperationError(f"Device type required to add device {dev_name} to profile {profile}")
                         cmd = f"incus profile device add{project_flag} {profile} {dev_name} {dev_type}"
                         for k, v in dev_config.items():
                             cmd += f" {k}={shlex.quote(str(v))}"
@@ -257,21 +243,14 @@ def profile(
                         # Desired config (without type key)
                         desired = {k: str(v) for k, v in dev_config.items()}
                         # Current config (without type key, Incus always stores it)
-                        current_without_type = {
-                            k: v for k, v in current_dev.items() if k != "type"
-                        }
+                        current_without_type = {k: v for k, v in current_dev.items() if k != "type"}
                         # Remove+re-add if key sets differ (stale keys can conflict)
                         # or any value differs.
                         if desired != current_without_type:
                             changed = True
-                            yield StringCommand(
-                                f"incus profile device remove{project_flag} {profile} {dev_name}"
-                            )
+                            yield StringCommand(f"incus profile device remove{project_flag} {profile} {dev_name}")
                             effective_type = dev_type or current_dev.get("type", "none")
-                            cmd = (
-                                f"incus profile device add{project_flag} {profile}"
-                                f" {dev_name} {effective_type}"
-                            )
+                            cmd = f"incus profile device add{project_flag} {profile} {dev_name} {effective_type}"
                             for k, v in dev_config.items():
                                 cmd += f" {k}={shlex.quote(str(v))}"
                             yield StringCommand(cmd)

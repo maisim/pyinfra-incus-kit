@@ -23,9 +23,7 @@ operations.network(
 
 pool_name = host.data.get("incus_storage_pool", "example-pool")
 pool_driver = host.data.get("incus_storage_driver", "dir")
-pool_source = host.data.get(
-    "incus_storage_source", f"/var/lib/incus/storage-pools/{pool_name}"
-)
+pool_source = host.data.get("incus_storage_source", f"/var/lib/incus/storage-pools/{pool_name}")
 
 # 2. Create a storage pool
 operations.storage_pool(

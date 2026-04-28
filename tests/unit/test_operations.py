@@ -144,9 +144,7 @@ def test_operation_generation(op_name, filename, data_file):
     if len(commands) != len(expected_commands):
         print(f"\nCommand count mismatch for {filename}:")
         print(f"Expected: {expected_commands}")
-        print(
-            f"Got: {[cmd.get_raw_value() if hasattr(cmd, 'get_raw_value') else str(cmd) for cmd in commands]}"
-        )
+        print(f"Got: {[cmd.get_raw_value() if hasattr(cmd, 'get_raw_value') else str(cmd) for cmd in commands]}")
 
     assert len(commands) == len(expected_commands)
 

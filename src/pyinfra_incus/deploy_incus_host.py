@@ -68,8 +68,7 @@ DEFAULT = {
             "item": "memlock",
             "value": "unlimited",
             "description": (
-                "Maximum locked-in-memory address space (KB), "
-                "only need with bpf syscall supervision (root - soft)"
+                "Maximum locked-in-memory address space (KB), only need with bpf syscall supervision (root - soft)"
             ),
         },
         {
@@ -78,8 +77,7 @@ DEFAULT = {
             "item": "memlock",
             "value": "unlimited",
             "description": (
-                "Maximum locked-in-memory address space (KB), "
-                "only need with bpf syscall supervision (root - hard)"
+                "Maximum locked-in-memory address space (KB), only need with bpf syscall supervision (root - hard)"
             ),
         },
     ],
@@ -102,9 +100,7 @@ DEFAULT = {
 def _ensure_supported_host() -> dict[str, str]:
     os_release = host.get_fact(OsRelease)
     if os_release["id"] != "debian":
-        raise DeployError(
-            "This Incus deployment is only supported on Debian based systems"
-        )
+        raise DeployError("This Incus deployment is only supported on Debian based systems")
 
     return os_release
 
@@ -213,9 +209,7 @@ def _build_zpool_create_command(
     for key, value in sorted(dataset_options.items()):
         command_parts.extend(["-O", shlex.quote(f"{key}={value}")])
 
-    command_parts.extend(
-        ["-O", "mountpoint=none", shlex.quote(pool_name), shlex.quote(vdev)]
-    )
+    command_parts.extend(["-O", "mountpoint=none", shlex.quote(pool_name), shlex.quote(vdev)])
     return " ".join(command_parts)
 
 
