@@ -31,6 +31,12 @@ incusssh = "pyinfra_incus.connectors.incus:IncusSSHConnector"
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
+[tool.hatch.build.targets.wheel]
+packages = ["src/pyinfra_incus"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/pyinfra_incus", "README.md", "pyproject.toml"]
+
 
 [tool.coverage.run]
 branch = true

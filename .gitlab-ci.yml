@@ -36,6 +36,11 @@ default:
 
 lint:
   stage: lint
+  before_script:
+    - export UV_CACHE_DIR=.uv-cache
+    - export UV_LINK_MODE=copy
+    - export PRE_COMMIT_HOME=.pre-commit-cache
+    - apt-get update -qq && apt-get install -y --no-install-recommends git libatomic1 >/dev/null
   script:
     - uv sync --group dev
     - uv run pre-commit run --all-files
