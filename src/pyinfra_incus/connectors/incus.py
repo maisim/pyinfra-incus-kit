@@ -52,10 +52,7 @@ def _list_instances(cmd: str, name: str | None) -> list[str]:
     if ":" in name:
         remote_prefix = name.split(":", 1)[0] + ":"
 
-    return [
-        f"{remote_prefix}{row['name']}" if remote_prefix else row["name"]
-        for row in json.loads(output)
-    ]
+    return [f"{remote_prefix}{row['name']}" if remote_prefix else row["name"] for row in json.loads(output)]
 
 
 class IncusConnector(BaseConnector):
@@ -241,9 +238,7 @@ class IncusConnector(BaseConnector):
             # For now, let's assume the user has access to incus without sudo (group incus-admin).
             # And inside the container, we run as root by default with incus exec.
 
-            inner_command = make_unix_command_for_host(
-                self.state, self.host, command, **arguments
-            )
+            inner_command = make_unix_command_for_host(self.state, self.host, command, **arguments)
             inner_command_quoted = QuoteString(inner_command)
 
             incus_command = StringCommand(
@@ -268,9 +263,7 @@ class IncusConnector(BaseConnector):
                 # We don't pass **arguments because they were used for inner_command
             )
 
-        command = make_unix_command_for_host(
-            self.state, self.host, command, **arguments
-        )
+        command = make_unix_command_for_host(self.state, self.host, command, **arguments)
         command = StringCommand(QuoteString(command))
 
         incus_command = StringCommand(
@@ -351,9 +344,7 @@ class IncusConnector(BaseConnector):
 
             finally:
                 # Cleanup temp file on SSH host
-                self.ssh.run_shell_command(
-                    StringCommand("rm", "-f", temp_remote_ssh_path)
-                )
+                self.ssh.run_shell_command(StringCommand("rm", "-f", temp_remote_ssh_path))
 
             if print_output:
                 click.echo(
@@ -470,9 +461,7 @@ class IncusConnector(BaseConnector):
 
             finally:
                 # Cleanup temp file on SSH host
-                self.ssh.run_shell_command(
-                    StringCommand("rm", "-f", temp_remote_ssh_path)
-                )
+                self.ssh.run_shell_command(StringCommand("rm", "-f", temp_remote_ssh_path))
 
             if print_output:
                 click.echo(
@@ -583,13 +572,16 @@ class IncusSSHConnector(BaseConnector):
         if "@" in hostname:
             ssh_user, ssh_hostname = hostname.rsplit("@", 1)
 
+        data: dict = {
+            "ssh_hostname": ssh_hostname,
+            "incus_name": instance,
+        }
+        if ssh_user is not None:
+            data["ssh_user"] = ssh_user
+
         yield (
             f"@incusssh/{hostname}:{instance}",
-            {
-                "ssh_hostname": ssh_hostname,
-                "ssh_user": ssh_user,
-                "incus_name": instance,
-            },
+            data,
             ["@incusssh"],
         )
 
@@ -624,9 +616,7 @@ class IncusSSHConnector(BaseConnector):
         instance_name = self._get_instance_name()
         project_args = self._get_project_args()
 
-        command = make_unix_command_for_host(
-            self.state, self.host, command, **arguments
-        )
+        command = make_unix_command_for_host(self.state, self.host, command, **arguments)
         command = StringCommand(QuoteString(command))
 
         incus_command = StringCommand(

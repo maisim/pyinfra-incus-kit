@@ -135,7 +135,6 @@ class TestIncusConnector(unittest.TestCase):
                 "@incusssh/lx4:mycontainer",
                 {
                     "ssh_hostname": "lx4",
-                    "ssh_user": None,
                     "incus_name": "mycontainer",
                 },
                 ["@incusssh"],
