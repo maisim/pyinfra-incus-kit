@@ -186,6 +186,7 @@ def profile(
     config: dict | None = None,
     devices: dict | None = None,
     present: bool = True,
+    project: str | None = None,
 ):
     """
     Manage Incus profiles.
@@ -194,17 +195,20 @@ def profile(
     + config: dictionary of profile configuration
     + devices: dictionary of devices
     + present: whether the profile should exist
+    + project: Incus project to scope the profile to (default: Incus default project)
     """
-    profiles = host.get_fact(IncusProfiles)
+    project_flag = f" --project {shlex.quote(project)}" if project else ""
+
+    profiles = host.get_fact(IncusProfiles, project=project)
     current_profile = profiles.get(profile)
 
     if present:
         if current_profile is None:
-            yield StringCommand(f"incus profile create {profile}")
+            yield StringCommand(f"incus profile create{project_flag} {profile}")
             if config:
                 for key, value in config.items():
                     yield StringCommand(
-                        f"incus profile set {profile} {key}={shlex.quote(str(value))}"
+                        f"incus profile set{project_flag} {profile} {key}={shlex.quote(str(value))}"
                     )
             if devices:
                 for dev_name, dev_config in devices.items():
@@ -215,7 +219,7 @@ def profile(
                             f"Device type required to add device {dev_name} to profile {profile}"
                         )
 
-                    cmd = f"incus profile device add {profile} {dev_name} {dev_type}"
+                    cmd = f"incus profile device add{project_flag} {profile} {dev_name} {dev_type}"
                     for k, v in dev_config.items():
                         cmd += f" {k}={shlex.quote(str(v))}"
                     yield StringCommand(cmd)
@@ -229,7 +233,7 @@ def profile(
                     if profile_config.get(key) != str(value):
                         changed = True
                         yield StringCommand(
-                            f"incus profile set {profile} {key}={shlex.quote(str(value))}"
+                            f"incus profile set{project_flag} {profile} {key}={shlex.quote(str(value))}"
                         )
 
             # Update devices: add missing ones, set differing keys on existing ones
@@ -244,21 +248,33 @@ def profile(
                             raise OperationError(
                                 f"Device type required to add device {dev_name} to profile {profile}"
                             )
-                        cmd = (
-                            f"incus profile device add {profile} {dev_name} {dev_type}"
-                        )
+                        cmd = f"incus profile device add{project_flag} {profile} {dev_name} {dev_type}"
                         for k, v in dev_config.items():
                             cmd += f" {k}={shlex.quote(str(v))}"
                         changed = True
                         yield StringCommand(cmd)
                     else:
-                        for k, v in dev_config.items():
-                            if current_dev.get(k) != str(v):
-                                changed = True
-                                yield StringCommand(
-                                    f"incus profile device set {profile} {dev_name}"
-                                    f" {k}={shlex.quote(str(v))}"
-                                )
+                        # Desired config (without type key)
+                        desired = {k: str(v) for k, v in dev_config.items()}
+                        # Current config (without type key, Incus always stores it)
+                        current_without_type = {
+                            k: v for k, v in current_dev.items() if k != "type"
+                        }
+                        # Remove+re-add if key sets differ (stale keys can conflict)
+                        # or any value differs.
+                        if desired != current_without_type:
+                            changed = True
+                            yield StringCommand(
+                                f"incus profile device remove{project_flag} {profile} {dev_name}"
+                            )
+                            effective_type = dev_type or current_dev.get("type", "none")
+                            cmd = (
+                                f"incus profile device add{project_flag} {profile}"
+                                f" {dev_name} {effective_type}"
+                            )
+                            for k, v in dev_config.items():
+                                cmd += f" {k}={shlex.quote(str(v))}"
+                            yield StringCommand(cmd)
 
             if not changed:
                 host.noop(f"Incus profile {profile} exists and is up to date")
@@ -275,25 +291,59 @@ def instance(
     image: str = "images:debian/12",
     profiles: list[str] | None = None,
     config: dict | None = None,
+    devices: dict | None = None,
+    vm: bool = False,
     present: bool = True,
     running: bool = True,
+    wait_until_ready: bool = True,
+    wait_timeout: int = 60,
+    project: str | None = None,
 ):
     """
     Manage Incus instances (containers/VMs).
 
     + instance: name of the instance
-    + image: image to use for creation (e.g. images:debian/12)
+    + image: image to use for creation (e.g. images:debian/12). For VMs,
+      use a ``/cloud`` variant (e.g. ``images:debian/12/cloud``) so the
+      Incus agent is preinstalled and ``incus exec`` works.
     + profiles: list of profiles to apply
-    + config: dictionary of instance configuration
+    + config: dictionary of instance configuration (passed via ``--config``)
+    + devices: dictionary of device overrides at launch time (passed via
+      ``--device <name>,k=v,k=v``). Useful to size the root disk on a VM
+      (e.g. ``{"root": {"path": "/", "pool": "zpool1", "size": "30GiB"}}``).
+    + vm: when ``True``, launch as a virtual machine (``incus launch --vm``)
+      instead of a system container. Pick this for nested Docker, kernel
+      modules, or anything that fights LXC's restrictions.
     + present: whether the instance should exist
     + running: whether the instance should be running (if present)
+    + wait_until_ready: after launch/start, poll the instance until ``incus exec`` succeeds.
+      Useful when subsequent operations target the instance via ``@incusssh`` and would
+      otherwise race against the boot sequence (default: ``True``).
+    + wait_timeout: maximum seconds to wait when ``wait_until_ready`` is set (default: ``60``)
+    + project: Incus project to scope the instance to (default: Incus default project)
     """
-    instances = host.get_fact(IncusInstances)
+    project_flag = f" --project {shlex.quote(project)}" if project else ""
+
+    instances = host.get_fact(IncusInstances, project=project)
     current_instance = instances.get(instance)
+
+    def _wait_cmd() -> StringCommand:
+        # Poll `incus exec` until it succeeds. Uses /bin/true so we don't depend on
+        # any specific binary being present in the image.
+        return StringCommand(
+            f"for i in $(seq 1 {wait_timeout}); do "
+            f"incus exec{project_flag} {shlex.quote(instance)} -- true >/dev/null 2>&1 && exit 0; "
+            f"sleep 1; "
+            f"done; "
+            f'echo "timed out waiting for {instance} to become ready" >&2; exit 1'
+        )
 
     if present:
         if current_instance is None:
-            cmd = f"incus launch {image} {instance}"
+            cmd = f"incus launch{project_flag}"
+            if vm:
+                cmd += " --vm"
+            cmd += f" {image} {instance}"
             if profiles:
                 for prof in profiles:
                     cmd += f" --profile {prof}"
@@ -302,23 +352,34 @@ def instance(
                 for key, value in config.items():
                     cmd += f" --config {key}={shlex.quote(str(value))}"
 
-            yield StringCommand(cmd)
+            if devices:
+                for dev_name, dev_config in devices.items():
+                    parts = [f"{k}={v}" for k, v in dev_config.items()]
+                    cmd += f" --device {shlex.quote(dev_name)},{','.join(parts)}"
 
-            # After launch it should be running, but we can ensure it if needed
+            yield StringCommand(cmd)
+            if wait_until_ready and running:
+                yield _wait_cmd()
+
         else:
             # Check state
             status = current_instance.get("status")
+            started = False
             if running and status != "Running":
-                yield StringCommand(f"incus start {instance}")
+                yield StringCommand(f"incus start{project_flag} {instance}")
+                started = True
             elif not running and status == "Running":
-                yield StringCommand(f"incus stop {instance}")
+                yield StringCommand(f"incus stop{project_flag} {instance}")
+
+            if wait_until_ready and running and started:
+                yield _wait_cmd()
 
             # Config updates could be handled here
             host.noop(f"Incus instance {instance} exists")
     else:
         if current_instance:
             if current_instance.get("status") == "Running":
-                yield StringCommand(f"incus stop {instance} --force")
-            yield StringCommand(f"incus delete {instance}")
+                yield StringCommand(f"incus stop{project_flag} {instance} --force")
+            yield StringCommand(f"incus delete{project_flag} {instance}")
         else:
             host.noop(f"Incus instance {instance} does not exist")
