@@ -197,6 +197,48 @@ class IncusConnector(BaseConnector):
             self.local.disconnect()
 
     @override
+    def get_runtime_id(self) -> str:
+        return self._get_instance_name()
+
+    def wrap_exec_command(self, command: StringCommand, container_id: str) -> StringCommand:
+        instance = self._get_instance_name()
+        project_args = self._get_project_args()
+        return StringCommand(
+            self.cmd,
+            "exec",
+            *project_args,
+            instance,
+            "--",
+            "sh",
+            "-c",
+            QuoteString(command),
+        )
+
+    def wrap_copy_into(self, src_on_parent: str, dest: str, container_id: str) -> StringCommand:
+        instance = self._get_instance_name()
+        project_args = self._get_project_args()
+        return StringCommand(
+            self.cmd,
+            "file",
+            "push",
+            *project_args,
+            QuoteString(src_on_parent),
+            QuoteString(f"{instance}/{dest}"),
+        )
+
+    def wrap_copy_out(self, src: str, dest_on_parent: str, container_id: str) -> StringCommand:
+        instance = self._get_instance_name()
+        project_args = self._get_project_args()
+        return StringCommand(
+            self.cmd,
+            "file",
+            "pull",
+            *project_args,
+            QuoteString(f"{instance}/{src}"),
+            QuoteString(dest_on_parent),
+        )
+
+    @override
     def run_shell_command(
         self,
         command: StringCommand,
