@@ -6,7 +6,7 @@ authors = [
     { name = "Simon Maillard", email = "simon@ogesta.fr" }
 ]
 dependencies = [
-    "pyinfra>=3.0",
+    "pyinfra",
 ]
 readme = "README.md"
 requires-python = ">= 3.10"
@@ -26,6 +26,7 @@ classifiers = [
 incus = "pyinfra_incus.connectors.incus:IncusConnector"
 lxc = "pyinfra_incus.connectors.incus:LXCConnector"
 incusssh = "pyinfra_incus.connectors.incus:IncusSSHConnector"
+incusexec = "pyinfra_incus.connectors.incus:IncusExecConnector"
 
 [build-system]
 requires = ["hatchling"]
@@ -75,3 +76,6 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests",]
+
+[tool.uv.sources]
+pyinfra = { path = "../pyinfra", editable = true }
