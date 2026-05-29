@@ -16,7 +16,7 @@ class IncusNetworks(FactBase):
     def command(self) -> str:
         return "incus network list --format json"
 
-    def requires_command(self) -> str:
+    def requires_command(self, **kwargs) -> str:
         return "incus"
 
     def process(self, output: Iterable[str]):
@@ -33,7 +33,7 @@ class IncusStoragePools(FactBase):
     def command(self) -> str:
         return "incus storage list --format json"
 
-    def requires_command(self) -> str:
+    def requires_command(self, **kwargs) -> str:
         return "incus"
 
     def process(self, output: Iterable[str]):
@@ -47,7 +47,7 @@ class IncusStorageVolumes(FactBase):
 
     default = list
 
-    def requires_command(self, pool: str) -> str:
+    def requires_command(self, pool: str, **kwargs) -> str:
         return "incus"
 
     def command(self, pool: str):
@@ -64,10 +64,12 @@ class IncusProfiles(FactBase):
 
     default = dict
 
-    def command(self) -> str:
+    def command(self, project: str | None = None) -> str:
+        if project:
+            return f"incus profile list --format json --project {project}"
         return "incus profile list --format json"
 
-    def requires_command(self) -> str:
+    def requires_command(self, **kwargs) -> str:
         return "incus"
 
     def process(self, output: Iterable[str]):
@@ -85,7 +87,7 @@ class IncusProjects(FactBase):
     def command(self) -> str:
         return "incus project list --format json"
 
-    def requires_command(self) -> str:
+    def requires_command(self, **kwargs) -> str:
         return "incus"
 
     def process(self, output: Iterable[str]):
@@ -100,10 +102,12 @@ class IncusInstances(FactBase):
 
     default = dict
 
-    def command(self) -> str:
+    def command(self, project: str | None = None) -> str:
+        if project:
+            return f"incus list --format json --project {project}"
         return "incus list --format json"
 
-    def requires_command(self) -> str:
+    def requires_command(self, **kwargs) -> str:
         return "incus"
 
     def process(self, output: Iterable[str]):
@@ -121,7 +125,7 @@ class IncusImages(FactBase):
     def command(self) -> str:
         return "incus image list --format json"
 
-    def requires_command(self) -> str:
+    def requires_command(self, **kwargs) -> str:
         return "incus"
 
     def process(self, output: Iterable[str]):
