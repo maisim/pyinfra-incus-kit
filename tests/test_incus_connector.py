@@ -3,7 +3,7 @@ from unittest.mock import MagicMock, patch
 
 from pyinfra.api import Config, Inventory, State
 
-from pyinfra_incus.connectors.incus import IncusConnector, IncusSSHConnector
+from pyinfra_incus.connectors.incus import IncusConnector
 
 
 def make_inventory(hosts=()):
@@ -112,32 +112,3 @@ class TestIncusConnector(unittest.TestCase):
         cmd_str = str(args[0][0])
         self.assertIn("incus exec mycontainer -- sh -c", cmd_str)
         self.assertIn("'echo hello'", cmd_str)
-
-    def test_incusssh_make_names_data_splits_user_and_host(self):
-        data = list(IncusSSHConnector.make_names_data("root@lx4:mycontainer"))
-        expected = [
-            (
-                "@incusssh/root@lx4:mycontainer",
-                {
-                    "ssh_hostname": "lx4",
-                    "ssh_user": "root",
-                    "incus_name": "mycontainer",
-                },
-                ["@incusssh"],
-            )
-        ]
-        self.assertEqual(data, expected)
-
-    def test_incusssh_make_names_data_without_explicit_user(self):
-        data = list(IncusSSHConnector.make_names_data("lx4:mycontainer"))
-        expected = [
-            (
-                "@incusssh/lx4:mycontainer",
-                {
-                    "ssh_hostname": "lx4",
-                    "incus_name": "mycontainer",
-                },
-                ["@incusssh"],
-            )
-        ]
-        self.assertEqual(data, expected)
