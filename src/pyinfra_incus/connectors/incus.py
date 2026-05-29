@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 import click
 from pyinfra import local, logger
 from pyinfra.api.command import QuoteString, StringCommand
-from pyinfra.api.exceptions import ConnectError, InventoryError
+from pyinfra.api.exceptions import InventoryError
 from pyinfra.api.util import get_file_io
 from pyinfra.connectors.base import BaseConnector, DataMeta
 from pyinfra.connectors.local import LocalConnector
@@ -806,80 +806,3 @@ class IncusSSHConnector(BaseConnector):
                 err=True,
             )
         return status
-
-
-class IncusExecConnector(BaseConnector):
-    """Wrap commands with ``incus exec`` — inner connector for chains.
-
-    Used as the inner layer in ``@ssh/host/@incusexec/container``.
-    Does not own a connection; it only translates pyinfra commands
-    into ``incus exec`` / ``incus file push|pull`` invocations that
-    the outer connector executes.
-    """
-
-    handles_execution = False
-    runtime_id_field = "incus_name"
-
-    def get_runtime_id(self) -> str:
-        """Read *incus_name* directly from host data (bypass TypedDict validation)."""
-        value = self.host.host_data.get(self.runtime_id_field)
-        if not value:
-            raise ConnectError(
-                f"{self.__class__.__name__} used as inner layer but "
-                f"no {self.runtime_id_field} found in host data"
-            )
-        return str(value)
-
-    @staticmethod
-    def make_names_data(name: str | None):
-        if not name:
-            raise InventoryError("No incus container name provided")
-        yield (f"@incusexec/{name}", {"incus_name": name}, ["@incusexec"])
-
-    def wrap_exec_command(
-        self, command: "StringCommand", container_id: str
-    ) -> "StringCommand":
-        parts: list[str | StringCommand] = ["incus", "exec"]
-        incus_project = self.host.host_data.get("incus_project")
-        if incus_project:
-            parts += ["--project", incus_project]
-        parts += [container_id, "--", "sh", "-c", command]
-        return StringCommand(*parts)
-
-    def wrap_copy_into(
-        self, src_on_parent: str, dest: str, container_id: str
-    ) -> "StringCommand":
-        dest_path = f"{container_id}/{dest.lstrip('/')}"
-        parts: list[str | StringCommand] = ["incus", "file", "push"]
-        incus_project = self.host.host_data.get("incus_project")
-        if incus_project:
-            parts += ["--project", incus_project]
-        parts += [src_on_parent, dest_path]
-        return StringCommand(*parts)
-
-    def wrap_copy_out(
-        self, src: str, dest_on_parent: str, container_id: str
-    ) -> "StringCommand":
-        src_path = f"{container_id}/{src.lstrip('/')}"
-        parts: list[str | StringCommand] = ["incus", "file", "pull"]
-        incus_project = self.host.host_data.get("incus_project")
-        if incus_project:
-            parts += ["--project", incus_project]
-        parts += [src_path, dest_on_parent]
-        return StringCommand(*parts)
-
-    def run_shell_command(self, *args, **kwargs):
-        raise NotImplementedError(
-            "IncusExecConnector is an inner connector — "
-            "use it inside a chain like @ssh/host/@incusexec/container"
-        )
-
-    def put_file(self, *args, **kwargs):
-        raise NotImplementedError(
-            "IncusExecConnector is an inner connector"
-        )
-
-    def get_file(self, *args, **kwargs):
-        raise NotImplementedError(
-            "IncusExecConnector is an inner connector"
-        )
