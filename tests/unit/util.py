@@ -1,4 +1,5 @@
 from unittest.mock import MagicMock
+
 from pyinfra.api import Config, Inventory
 from pyinfra.api.state import StateStage
 
