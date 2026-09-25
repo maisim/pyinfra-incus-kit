@@ -6,7 +6,10 @@ authors = [
     { name = "Simon Maillard", email = "simon@ogesta.fr" }
 ]
 dependencies = [
-    "pyinfra>=3.0",
+    # The connector API comes with no compatibility guarantees across major versions, so it is
+    # bounded like pyinfra-docker does. The floor will have to become the release that ships
+    # the chain hooks (get_runtime_id, wrap_exec_command) this connector relies on.
+    "pyinfra>=3.10,<4.0",
 ]
 readme = "README.md"
 requires-python = ">= 3.10"
