@@ -1,6 +1,6 @@
 [project]
 name = "pyinfra-incus"
-version = "0.1.0a1"
+dynamic = ["version"]
 description = "pyinfra-incus is a pyinfra deploy to install and configure incus"
 authors = [
     { name = "Simon Maillard", email = "simon@ogesta.fr" }
@@ -27,8 +27,16 @@ incus = "pyinfra_incus.connectors.incus:IncusConnector"
 lxc = "pyinfra_incus.connectors.incus:LXCConnector"
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling", "uv-dynamic-versioning"]
 build-backend = "hatchling.build"
+
+[tool.hatch.version]
+source = "uv-dynamic-versioning"
+
+[tool.uv-dynamic-versioning]
+# Without this, commits after a tag carry a local segment (0.1.0a1.post3.dev0+g28c1684),
+# and a local version cannot be published to a package index.
+metadata = false
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/pyinfra_incus"]

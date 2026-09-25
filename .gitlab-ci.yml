@@ -5,8 +5,9 @@
 #   * test    -- pytest under uv
 #   * build   -- produce sdist + wheel into dist/
 #   * publish -- upload to the project's PyPI registry
-#                (every push to default branch publishes a .dev${PIPELINE_IID}
-#                version; tagged commits publish the literal version)
+#                (the version is derived from the git tags by uv-dynamic-versioning:
+#                a tagged commit publishes the tag's version, any other commit
+#                publishes a .postN.dev0 version, N being the distance to that tag)
 #
 # Consumers install the published wheel from:
 #   https://gitlab.ogesta.fr/api/v4/projects/${CI_PROJECT_ID}/packages/pypi/simple
@@ -53,12 +54,11 @@ test:
 
 build:
   stage: build
+  variables:
+    # uv-dynamic-versioning derives the version from the git tags, and GitLab clones
+    # are shallow by default - a shallow clone carries no tag and would yield 0.0.0.
+    GIT_DEPTH: "0"
   script:
-    - |
-      if [ -z "$CI_COMMIT_TAG" ]; then
-        sed -i -E "s/^version = \"([0-9.]+)\"/version = \"\\1.dev${CI_PIPELINE_IID}\"/" pyproject.toml
-      fi
-    - grep '^version' pyproject.toml
     - uv build
     - ls -la dist/
   artifacts:
