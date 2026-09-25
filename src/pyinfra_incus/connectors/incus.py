@@ -199,42 +199,22 @@ class IncusConnector(BaseConnector):
     def get_runtime_id(self) -> str:
         return self._get_instance_name()
 
+    @override
     def wrap_exec_command(self, command: StringCommand, container_id: str) -> StringCommand:
-        instance = self._get_instance_name()
+        # `container_id` is this layer's runtime identifier, resolved by the chain through
+        # get_runtime_id(): use it rather than resolving the instance name a second time.
+        # Instances inherit stdin from the parent process, so a file uploaded through a chain
+        # (streamed into a `cat` in the target) needs no extra flag.
         project_args = self._get_project_args()
         return StringCommand(
             self.cmd,
             "exec",
             *project_args,
-            instance,
+            container_id,
             "--",
             "sh",
             "-c",
             QuoteString(command),
-        )
-
-    def wrap_copy_into(self, src_on_parent: str, dest: str, container_id: str) -> StringCommand:
-        instance = self._get_instance_name()
-        project_args = self._get_project_args()
-        return StringCommand(
-            self.cmd,
-            "file",
-            "push",
-            *project_args,
-            QuoteString(src_on_parent),
-            QuoteString(f"{instance}/{dest}"),
-        )
-
-    def wrap_copy_out(self, src: str, dest_on_parent: str, container_id: str) -> StringCommand:
-        instance = self._get_instance_name()
-        project_args = self._get_project_args()
-        return StringCommand(
-            self.cmd,
-            "file",
-            "pull",
-            *project_args,
-            QuoteString(f"{instance}/{src}"),
-            QuoteString(dest_on_parent),
         )
 
     @override
@@ -293,15 +273,16 @@ class IncusConnector(BaseConnector):
                 inner_command_quoted,
             )
 
-            # We run this command via SSH.
-            # We pass empty arguments to ssh because we handled inner sudo/env manually above?
-            # Or do we want the SSH user to use sudo to run incus?
-            # Let's assume no sudo needed for incus command itself for now.
+            # We run this command via SSH. The command itself was already wrapped above, so
+            # the escalation arguments must not be applied a second time - but the transport
+            # ones (stdin, stdout, pty, timeout, success codes) belong to this SSH connection.
+            # Without them a `_stdin` payload or a `_stdout` sink is silently dropped here
+            # rather than reaching the container, as the local branch below does.
             return self.ssh.run_shell_command(
                 incus_command,
                 print_output=print_output,
                 print_input=print_input,
-                # We don't pass **arguments because they were used for inner_command
+                **local_arguments,
             )
 
         command = make_unix_command_for_host(self.state, self.host, command, **arguments)
@@ -569,6 +550,16 @@ class LXCConnector(IncusConnector):
     @override
     @staticmethod
     def make_names_data(name: str | None = None):
+        if name:
+            # A named target is yielded as-is, without listing: listing needs a local `lxc`
+            # binary, and a connector used as a chain layer must expand to exactly one host.
+            yield (
+                f"@lxc/{name}",
+                {"incus_name": name},
+                ["@lxc"],
+            )
+            return
+
         for instance_name in _list_instances(LXCConnector.cmd, name):
             yield (
                 f"@lxc/{instance_name}",
