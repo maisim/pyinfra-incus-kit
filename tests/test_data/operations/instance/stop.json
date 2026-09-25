@@ -1,0 +1,17 @@
+{
+    "kwargs": {
+        "instance": "c1",
+        "running": false
+    },
+    "facts": {
+        "IncusInstances": {
+            "c1": {
+                "name": "c1",
+                "status": "Running"
+            }
+        }
+    },
+    "commands": [
+        "incus stop c1"
+    ]
+}

@@ -1,0 +1,14 @@
+{
+    "kwargs": {
+        "instance": "c2",
+        "image": "images:ubuntu/22.04",
+        "profiles": ["default", "web"]
+    },
+    "facts": {
+        "IncusInstances": {}
+    },
+    "commands": [
+        "incus launch images:ubuntu/22.04 c2 --profile default --profile web",
+        "for i in $(seq 1 60); do incus exec c2 -- true >/dev/null 2>&1 && exit 0; sleep 1; done; echo \"timed out waiting for c2 to become ready\" >&2; exit 1"
+    ]
+}
