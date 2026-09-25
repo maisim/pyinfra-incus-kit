@@ -1,18 +1,15 @@
 {
-    "kwargs": {
-        "instance": "c1",
-        "present": false
-    },
-    "facts": {
-        "IncusInstances": {
-            "c1": {
-                "name": "c1",
-                "status": "Running"
-            }
-        }
-    },
-    "commands": [
-        "incus stop c1 --force",
-        "incus delete c1"
-    ]
+  "kwargs": {
+    "instance": "c1",
+    "present": false
+  },
+  "facts": {
+    "IncusInstances": {
+      "c1": {
+        "name": "c1",
+        "status": "Running"
+      }
+    }
+  },
+  "commands": ["incus stop c1 --force", "incus delete c1"]
 }
