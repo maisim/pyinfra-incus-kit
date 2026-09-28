@@ -1,7 +1,7 @@
 # GitLab CI/CD pipeline.
 #
 # Stages:
-#   * lint    -- pre-commit (ruff, black, mypy, gitleaks, ...)
+#   * lint    -- prek (ruff, mypy, docformatter, detect-secrets, ...)
 #   * test    -- pytest under uv
 #   * build   -- produce sdist + wheel into dist/
 #   * publish -- upload to the project's PyPI registry
@@ -31,12 +31,12 @@ default:
         - uv.lock
     paths:
       - .uv-cache/
-      - .pre-commit-cache/
+      - .prek-cache/
   before_script:
     - export UV_CACHE_DIR=.uv-cache
     - export UV_LINK_MODE=copy
-    - export PRE_COMMIT_HOME=.pre-commit-cache
-    # The slim image carries no git. pre-commit needs it to fetch the hook repositories, and
+    - export PREK_HOME=.prek-cache
+    # The slim image carries no git. prek needs it to fetch the hook repositories, and
     # uv-dynamic-versioning to read the tags the version is derived from - which is the build
     # job's whole point. Installing it once here beats repeating the line in every job that
     # needs it: a job-level before_script replaces this one rather than adding to it.
@@ -46,7 +46,7 @@ lint:
   stage: lint
   script:
     - uv sync --group dev
-    - uv run pre-commit run --all-files
+    - uv run prek run --all-files
 
 test:
   stage: test
