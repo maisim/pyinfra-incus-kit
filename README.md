@@ -142,14 +142,14 @@ You can configure the behavior via host data (in `inventory.py` or group data):
 ```python
 # For the Install Deploy
 incus_config = {
-    "networks": {...}, # Default network config
+    "networks": {...},  # Default network config
 }
-limits_config = [...] # Security limits
-sysctl_config = {...} # Kernel parameters
+limits_config = [...]  # Security limits
+sysctl_config = {...}  # Kernel parameters
 
 # For Connectors
 incus_project = "myproject"  # Target a specific Incus project (default: the daemon's default)
-incus_remote = "my-remote"   # Remote to prefix the instance with, when it is not in its name
+incus_remote = "my-remote"  # Remote to prefix the instance with, when it is not in its name
 ```
 
 ## Development

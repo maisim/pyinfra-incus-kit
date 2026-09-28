@@ -139,4 +139,4 @@ pyinfra-debug.log
 
 # CI caches (see .gitlab-ci.yml)
 .uv-cache/
-.pre-commit-cache/
+.prek-cache/

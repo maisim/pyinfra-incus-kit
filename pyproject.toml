@@ -73,21 +73,19 @@ target-version = "py310"
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "N"]
 
-[tool.mypy]
-enable_incomplete_feature = ["Unpack"]
-
 [dependency-groups]
 dev = [
-    "coverage>=7.13.1",
+    "coverage>=7.16.2",
     "detect-secrets>=1.4.0",
-    "mypy>=1.19.1",
-    "pre-commit>=3.5.0",
-    "pytest>=9.0.2",
-    "pytest-cov>=7.0.0",
-    "ruff>=0.14.13",
+    "docformatter==1.7.5",  # 1.7.8 corrupted the fixtures in odoo-foundry
+    "mypy>=2.3.1",
+    "prek>=0.5.4",
+    "pytest>=9.1.1",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.16.9",
     "types-click>=7.1.8",
-    "types-setuptools>=80.9.0.20251223",
-    "types-six>=1.17.0.20251009",
+    "types-setuptools>=84.0.0.20260812",
+    "types-six>=1.17.0.20260724",
 ]
 
 [tool.pytest.ini_options]
