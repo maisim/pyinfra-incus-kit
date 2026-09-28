@@ -2,12 +2,13 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 from tempfile import mkstemp
 from typing import TYPE_CHECKING
 
-import click
 from pyinfra import local, logger
 from pyinfra.api.command import QuoteString, StringCommand
+from pyinfra.api.output import echo
 from pyinfra.api.util import get_file_io
 from pyinfra.connectors.base import BaseConnector, DataMeta
 from pyinfra.connectors.local import LocalConnector
@@ -49,7 +50,7 @@ def _list_instances(cmd: str, name: str | None) -> list[str]:
     if ":" in name:
         remote_prefix = name.split(":", 1)[0] + ":"
 
-    command = f"{cmd} list --format=json {name}"
+    command = f"{cmd} list --format=json {shlex.quote(name)}"
     output = local.shell(command)
 
     return [f"{remote_prefix}{row['name']}" for row in json.loads(output)]
@@ -142,11 +143,11 @@ class IncusConnector(BaseConnector):
 
         return name
 
-    def _get_project_args(self) -> list[str]:
+    def _get_project_args(self) -> list[str | QuoteString]:
         project = self.data.get("incus_project")
 
         if project:
-            return ["--project", project]
+            return ["--project", QuoteString(project)]
 
         return []
 
@@ -172,7 +173,7 @@ class IncusConnector(BaseConnector):
             self.cmd,
             "exec",
             *self._get_project_args(),
-            container_id,
+            QuoteString(container_id),
             "--",
             "sh",
             "-c",
@@ -196,7 +197,7 @@ class IncusConnector(BaseConnector):
             self.cmd,
             "exec",
             *self._get_project_args(),
-            self._get_instance_name(),
+            QuoteString(self._get_instance_name()),
             "--",
             "sh",
             "-c",
@@ -245,8 +246,8 @@ class IncusConnector(BaseConnector):
                 "file",
                 "push",
                 *self._get_project_args(),
-                temp_filename,
-                remote_path,
+                QuoteString(temp_filename),
+                QuoteString(remote_path),
             )
 
             status, output = self.local.run_shell_command(
@@ -262,11 +263,8 @@ class IncusConnector(BaseConnector):
             raise IOError(output.stderr)
 
         if print_output:
-            click.echo(
-                "{0}file uploaded to instance: {1}".format(
-                    self.host.print_prefix,
-                    remote_filename,
-                ),
+            echo(
+                f"{self.host.print_prefix}file uploaded to instance: {remote_filename}",
                 err=True,
             )
 
@@ -287,6 +285,7 @@ class IncusConnector(BaseConnector):
         """
 
         fd, temp_filename = mkstemp()
+        data = b""
 
         try:
             remote_path = f"{self._get_instance_name()}/{remote_filename}"
@@ -296,8 +295,8 @@ class IncusConnector(BaseConnector):
                 "file",
                 "pull",
                 *self._get_project_args(),
-                remote_path,
-                temp_filename,
+                QuoteString(remote_path),
+                QuoteString(temp_filename),
             )
 
             status, output = self.local.run_shell_command(
@@ -306,10 +305,11 @@ class IncusConnector(BaseConnector):
                 print_input=print_input,
             )
 
-            with open(temp_filename, "rb") as temp_f:
-                with get_file_io(filename_or_io, "wb") as file_io:
+            # Read the pulled file while it is still there, but write the destination only once
+            # the pull is known to have succeeded: a failed pull must not truncate it.
+            if status:
+                with open(temp_filename, "rb") as temp_f:
                     data = temp_f.read()
-                    file_io.write(data)
         finally:
             os.close(fd)
             os.remove(temp_filename)
@@ -317,12 +317,12 @@ class IncusConnector(BaseConnector):
         if not status:
             raise IOError(output.stderr)
 
+        with get_file_io(filename_or_io, "wb") as file_io:
+            file_io.write(data)
+
         if print_output:
-            click.echo(
-                "{0}file downloaded from instance: {1}".format(
-                    self.host.print_prefix,
-                    remote_filename,
-                ),
+            echo(
+                f"{self.host.print_prefix}file downloaded from instance: {remote_filename}",
                 err=True,
             )
 

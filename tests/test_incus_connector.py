@@ -1,5 +1,7 @@
+import os
 import unittest
 from io import BytesIO
+from tempfile import mkstemp
 from unittest.mock import MagicMock, patch
 
 from pyinfra.api import Config, Inventory, State, StringCommand
@@ -18,6 +20,12 @@ def make_host(**data):
     host = MagicMock()
     host.data = data
     return host
+
+
+def make_temp_filename():
+    fd, filename = mkstemp()
+    os.close(fd)
+    return filename
 
 
 class TestIncusConnector(unittest.TestCase):
@@ -73,6 +81,18 @@ class TestIncusConnector(unittest.TestCase):
         self.assertIn("incus exec mycontainer -- sh -c", cmd_str)
         self.assertIn("'echo hello'", cmd_str)
 
+    @patch("pyinfra_incus.connectors.incus.LocalConnector")
+    def test_the_project_and_the_instance_are_quoted(self, mock_local):
+        connector = IncusConnector(
+            self.state,
+            make_host(incus_name="c; echo pwned", incus_project="my project"),
+        )
+
+        connector.run_shell_command("echo hello")
+
+        cmd_str = str(connector.local.run_shell_command.call_args[0][0])
+        self.assertIn("incus exec --project 'my project' 'c; echo pwned' -- sh -c", cmd_str)
+
     def test_get_runtime_id_qualifies_the_remote(self):
         connector = IncusConnector(
             self.state,
@@ -99,6 +119,20 @@ class TestIncusConnector(unittest.TestCase):
         self.assertNotIn("from-data", str(command))
 
     @patch("pyinfra_incus.connectors.incus.LocalConnector")
+    def test_put_file_pushes_and_cleans_up_its_temporary_file(self, mock_local):
+        connector = IncusConnector(self.state, make_host(incus_name="mycontainer"))
+        mock_local.return_value.run_shell_command.return_value = (True, MagicMock())
+
+        self.assertTrue(connector.put_file(BytesIO(b"content"), "/dest/file"))
+
+        command = mock_local.return_value.run_shell_command.call_args[0][0]
+        self.assertEqual([str(bit) for bit in command.bits[:3]], ["incus", "file", "push"])
+        self.assertEqual(command.bits[-1].obj, "mycontainer//dest/file")
+
+        # The file staged for `incus file push` is removed, whatever happened.
+        self.assertFalse(os.path.exists(command.bits[-2].obj))
+
+    @patch("pyinfra_incus.connectors.incus.LocalConnector")
     def test_put_file_reports_a_failed_push(self, mock_local):
         connector = IncusConnector(self.state, make_host(incus_name="mycontainer"))
         mock_local.return_value.run_shell_command.return_value = (False, MagicMock(stderr="boom"))
@@ -107,3 +141,40 @@ class TestIncusConnector(unittest.TestCase):
             connector.put_file(BytesIO(b"content"), "/dest/file")
 
         self.assertEqual(str(context.exception), "boom")
+
+    @patch("pyinfra_incus.connectors.incus.LocalConnector")
+    def test_get_file_writes_the_pulled_file(self, mock_local):
+        connector = IncusConnector(self.state, make_host(incus_name="mycontainer"))
+        destination = make_temp_filename()
+
+        def pull(command, **kwargs):
+            with open(command.bits[-1].obj, "wb") as temp_f:
+                temp_f.write(b"pulled content")
+            return True, MagicMock()
+
+        mock_local.return_value.run_shell_command.side_effect = pull
+
+        self.assertTrue(connector.get_file("/src/file", destination))
+
+        with open(destination, "rb") as f:
+            self.assertEqual(f.read(), b"pulled content")
+
+        os.remove(destination)
+
+    @patch("pyinfra_incus.connectors.incus.LocalConnector")
+    def test_a_failed_get_file_leaves_the_destination_alone(self, mock_local):
+        connector = IncusConnector(self.state, make_host(incus_name="mycontainer"))
+        destination = make_temp_filename()
+        with open(destination, "wb") as f:
+            f.write(b"previous content")
+
+        mock_local.return_value.run_shell_command.return_value = (False, MagicMock(stderr="boom"))
+
+        with self.assertRaises(IOError):
+            connector.get_file("/src/file", destination)
+
+        # A failed pull must not truncate a destination that is still holding its old content.
+        with open(destination, "rb") as f:
+            self.assertEqual(f.read(), b"previous content")
+
+        os.remove(destination)
