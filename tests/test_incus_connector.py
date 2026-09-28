@@ -1,4 +1,7 @@
+import os
 import unittest
+from io import BytesIO
+from tempfile import mkstemp
 from unittest.mock import MagicMock, patch
 
 from pyinfra.api import Config, Inventory, State, StringCommand
@@ -13,139 +16,129 @@ def make_inventory(hosts=()):
     return Inventory((hosts, {}))
 
 
+def make_host(**data):
+    host = MagicMock()
+    host.data = data
+    return host
+
+
+def make_temp_filename():
+    fd, filename = mkstemp()
+    os.close(fd)
+    return filename
+
+
 class TestIncusConnector(unittest.TestCase):
     def setUp(self):
         self.state = State(make_inventory(), Config())
 
-    @patch("pyinfra_incus.connectors.incus.SSHConnector")
     @patch("pyinfra_incus.connectors.incus.LocalConnector")
-    @patch("shutil.which")
-    def test_local_connection(self, mock_which, mock_local, mock_ssh):
-        # Setup: 'incus' binary exists locally
-        mock_which.return_value = "/usr/bin/incus"
+    def test_local_connection(self, mock_local):
+        connector = IncusConnector(self.state, make_host(incus_name="mycontainer"))
 
-        # Test: @incus/mycontainer
-        host = MagicMock()
-        host.data = {"incus_name": "mycontainer"}
-
-        connector = IncusConnector(self.state, host)
-
-        # Verify: Defaults to LocalConnector
-        self.assertIsNone(connector.ssh)
         self.assertIsNotNone(connector.local)
 
-        # Verify connection
         connector.connect()
         connector.local.connect.assert_called_once()
-        mock_ssh.assert_not_called()
 
-    @patch("pyinfra_incus.connectors.incus.SSHConnector")
-    @patch("pyinfra_incus.connectors.incus.LocalConnector")
-    @patch("shutil.which")
-    def test_ssh_connection_implicit(self, mock_which, mock_local, mock_ssh):
-        # Setup: 'incus' binary DOES NOT exist locally
-        mock_which.return_value = None
+    @patch("pyinfra_incus.connectors.incus._list_instances")
+    def test_a_single_name_is_not_listed(self, mock_list_instances):
+        # Listing needs a local `incus` binary, and a connector used as a chain layer has to
+        # expand to exactly one host: a name is therefore yielded as-is.
+        data = list(IncusConnector.make_names_data("my-remote:mycontainer"))
 
-        # Test: @incus/remotehost:mycontainer
-        host = MagicMock()
-        host.data = {"incus_name": "remotehost:mycontainer"}
+        self.assertEqual(
+            data,
+            [("@incus/my-remote:mycontainer", {"incus_name": "my-remote:mycontainer"}, ["@incus"])],
+        )
+        mock_list_instances.assert_not_called()
 
-        connector = IncusConnector(self.state, host)
+    @patch("pyinfra_incus.connectors.incus._list_instances")
+    def test_a_remote_lists_its_instances(self, mock_list_instances):
+        # `@incus/<remote>:` is a remote and nothing else, so it lists, as the incus CLI does.
+        mock_list_instances.return_value = ["my-remote:container-a", "my-remote:container-b"]
 
-        # Verify: Switch to SSHConnector
-        self.assertIsNotNone(connector.ssh)
+        data = list(IncusConnector.make_names_data("my-remote:"))
 
-        # Check SSHConnector initialization data
-        # Note: We can't easily check the modifications to ssh.data immediately because they happen in __init__
-        # But we can verify that the split happened
-        self.assertEqual(connector.data["incus_name"], "mycontainer")
+        self.assertEqual(
+            data,
+            [
+                ("@incus/my-remote:container-a", {"incus_name": "my-remote:container-a"}, ["@incus"]),
+                ("@incus/my-remote:container-b", {"incus_name": "my-remote:container-b"}, ["@incus"]),
+            ],
+        )
+        mock_list_instances.assert_called_once_with("incus", "my-remote:")
 
-        # Verify connection
-        connector.connect()
-        connector.ssh.connect.assert_called_once()
-        connector.local.connect.assert_not_called()
+    @patch("pyinfra_incus.connectors.incus._list_instances")
+    def test_the_local_daemon_is_listed_without_a_name(self, mock_list_instances):
+        mock_list_instances.return_value = ["mycontainer"]
 
-    @patch("pyinfra_incus.connectors.incus.SSHConnector")
-    @patch("pyinfra_incus.connectors.incus.LocalConnector")
-    @patch("shutil.which")
-    def test_ssh_connection_explicit(self, mock_which, mock_local, mock_ssh):
-        # Setup: 'incus' binary exists locally, but we might want SSH anyway?
-        # Current logic: only uses SSH if remote bit exists AND local incus is missing.
-        # Wait, let's verify logic:
-        # if target_remote and not has_local_incus: -> SSH
-        # So if we have local incus, it assumes it's a remote accessed via local incus CLI (remotes).
+        data = list(IncusConnector.make_names_data())
 
-        mock_which.return_value = "/bin/incus"
-        host = MagicMock()
-        host.data = {"incus_name": "remotehost:mycontainer"}
+        self.assertEqual(data, [("@incus/mycontainer", {"incus_name": "mycontainer"}, ["@incus"])])
+        mock_list_instances.assert_called_once_with("incus", None)
 
-        connector = IncusConnector(self.state, host)
+    @patch("pyinfra_incus.connectors.incus._list_instances")
+    def test_lxc_make_names_data_with_explicit_name(self, mock_list_instances):
+        data = list(LXCConnector.make_names_data("mycontainer"))
 
-        # Verify: Uses local (incus remotes feature)
-        self.assertIsNone(connector.ssh)
-        self.assertEqual(connector._get_instance_name(), "remotehost:mycontainer")
-
-    @patch("pyinfra_incus.connectors.incus.LocalConnector")
-    @patch("shutil.which")
-    def test_make_names_data(self, mock_which, mock_local):
-        # Test generator
-        data = list(IncusConnector.make_names_data("mycontainer"))
-        expected = [("@incus/mycontainer", {"incus_name": "mycontainer"}, ["@incus"])]
+        expected = [("@lxc/mycontainer", {"incus_name": "mycontainer"}, ["@lxc"])]
         self.assertEqual(data, expected)
+        mock_list_instances.assert_not_called()
 
-    @patch("pyinfra_incus.connectors.incus.SSHConnector")
+    @patch("pyinfra_incus.connectors.incus._list_instances")
+    def test_lxc_lists_a_remote(self, mock_list_instances):
+        # LXC shares the Incus implementation, differing only by its binary and name prefix.
+        mock_list_instances.return_value = ["my-remote:container-a"]
+
+        data = list(LXCConnector.make_names_data("my-remote:"))
+
+        self.assertEqual(
+            data,
+            [("@lxc/my-remote:container-a", {"incus_name": "my-remote:container-a"}, ["@lxc"])],
+        )
+        mock_list_instances.assert_called_once_with("lxc", "my-remote:")
+
     @patch("pyinfra_incus.connectors.incus.LocalConnector")
-    @patch("shutil.which")
-    def test_run_shell_command_local(self, mock_which, mock_local, mock_ssh):
-        mock_which.return_value = "/bin/incus"
+    def test_run_shell_command_local(self, mock_local):
+        connector = IncusConnector(self.state, make_host(incus_name="mycontainer"))
 
-        host = MagicMock()
-        host.data = {"incus_name": "mycontainer"}
-        connector = IncusConnector(self.state, host)
-
-        # Execute
         connector.run_shell_command("echo hello")
 
-        # Verify LocalConnector called with correct incus wrap
-        args = connector.local.run_shell_command.call_args
         # args[0][0] is the StringCommand. Check string representation.
-        cmd_str = str(args[0][0])
+        cmd_str = str(connector.local.run_shell_command.call_args[0][0])
         self.assertIn("incus exec mycontainer -- sh -c", cmd_str)
         self.assertIn("'echo hello'", cmd_str)
 
-    @patch("pyinfra_incus.connectors.incus.SSHConnector")
     @patch("pyinfra_incus.connectors.incus.LocalConnector")
-    @patch("shutil.which")
-    def test_run_shell_command_ssh_forwards_transport_arguments(self, mock_which, mock_local, mock_ssh):
-        # Setup: no local incus -> SSH mode
-        mock_which.return_value = None
+    def test_the_project_and_the_instance_are_quoted(self, mock_local):
+        connector = IncusConnector(
+            self.state,
+            make_host(incus_name="c; echo pwned", incus_project="my project"),
+        )
 
-        host = MagicMock()
-        host.data = {"incus_name": "remotehost:mycontainer"}
-        connector = IncusConnector(self.state, host)
-        self.assertIsNotNone(connector.ssh)
+        connector.run_shell_command("echo hello")
 
-        payload = MagicMock()
-        sink = MagicMock()
+        cmd_str = str(connector.local.run_shell_command.call_args[0][0])
+        self.assertIn("incus exec --project 'my project' 'c; echo pwned' -- sh -c", cmd_str)
 
-        # Execute
-        connector.run_shell_command("cat > /dest", _stdin=payload, _stdout=sink, _timeout=30)
+    def test_get_runtime_id_qualifies_the_remote(self):
+        connector = IncusConnector(
+            self.state,
+            make_host(incus_name="mycontainer", incus_remote="my-remote"),
+        )
+        self.assertEqual(connector.get_runtime_id(), "my-remote:mycontainer")
 
-        # Verify: the transport arguments reach the SSH connector rather than being dropped,
-        # otherwise a payload or a sink goes silently nowhere when using @incus over SSH.
-        kwargs = connector.ssh.run_shell_command.call_args.kwargs
-        self.assertIs(kwargs["_stdin"], payload)
-        self.assertIs(kwargs["_stdout"], sink)
-        self.assertEqual(kwargs["_timeout"], 30)
+        # A name that already carries its remote is left alone, so it is not prefixed twice.
+        connector = IncusConnector(
+            self.state,
+            make_host(incus_name="my-remote:mycontainer", incus_remote="other-remote"),
+        )
+        self.assertEqual(connector.get_runtime_id(), "my-remote:mycontainer")
 
     @patch("pyinfra_incus.connectors.incus.LocalConnector")
-    @patch("shutil.which")
-    def test_wrap_exec_command_uses_the_container_id_from_the_chain(self, mock_which, mock_local):
-        mock_which.return_value = "/bin/incus"
-
-        host = MagicMock()
-        host.data = {"incus_name": "from-data"}
-        connector = IncusConnector(self.state, host)
+    def test_wrap_exec_command_uses_the_container_id_from_the_chain(self, mock_local):
+        connector = IncusConnector(self.state, make_host(incus_name="from-data"))
 
         # The chain resolves the runtime identifier and passes it in: it must be the one used,
         # not a second resolution from the connector data.
@@ -154,12 +147,63 @@ class TestIncusConnector(unittest.TestCase):
         self.assertIn("from-chain", str(command))
         self.assertNotIn("from-data", str(command))
 
-    @patch("pyinfra_incus.connectors.incus._list_instances")
-    def test_lxc_make_names_data_with_explicit_name(self, mock_list_instances):
-        # A named target must not list instances: listing needs a local `lxc` binary, and a
-        # connector used as a chain layer must expand to exactly one host.
-        data = list(LXCConnector.make_names_data("mycontainer"))
+    @patch("pyinfra_incus.connectors.incus.LocalConnector")
+    def test_put_file_pushes_and_cleans_up_its_temporary_file(self, mock_local):
+        connector = IncusConnector(self.state, make_host(incus_name="mycontainer"))
+        mock_local.return_value.run_shell_command.return_value = (True, MagicMock())
 
-        expected = [("@lxc/mycontainer", {"incus_name": "mycontainer"}, ["@lxc"])]
-        self.assertEqual(data, expected)
-        mock_list_instances.assert_not_called()
+        self.assertTrue(connector.put_file(BytesIO(b"content"), "/dest/file"))
+
+        command = mock_local.return_value.run_shell_command.call_args[0][0]
+        self.assertEqual([str(bit) for bit in command.bits[:3]], ["incus", "file", "push"])
+        self.assertEqual(command.bits[-1].obj, "mycontainer//dest/file")
+
+        # The file staged for `incus file push` is removed, whatever happened.
+        self.assertFalse(os.path.exists(command.bits[-2].obj))
+
+    @patch("pyinfra_incus.connectors.incus.LocalConnector")
+    def test_put_file_reports_a_failed_push(self, mock_local):
+        connector = IncusConnector(self.state, make_host(incus_name="mycontainer"))
+        mock_local.return_value.run_shell_command.return_value = (False, MagicMock(stderr="boom"))
+
+        with self.assertRaises(IOError) as context:
+            connector.put_file(BytesIO(b"content"), "/dest/file")
+
+        self.assertEqual(str(context.exception), "boom")
+
+    @patch("pyinfra_incus.connectors.incus.LocalConnector")
+    def test_get_file_writes_the_pulled_file(self, mock_local):
+        connector = IncusConnector(self.state, make_host(incus_name="mycontainer"))
+        destination = make_temp_filename()
+
+        def pull(command, **kwargs):
+            with open(command.bits[-1].obj, "wb") as temp_f:
+                temp_f.write(b"pulled content")
+            return True, MagicMock()
+
+        mock_local.return_value.run_shell_command.side_effect = pull
+
+        self.assertTrue(connector.get_file("/src/file", destination))
+
+        with open(destination, "rb") as f:
+            self.assertEqual(f.read(), b"pulled content")
+
+        os.remove(destination)
+
+    @patch("pyinfra_incus.connectors.incus.LocalConnector")
+    def test_a_failed_get_file_leaves_the_destination_alone(self, mock_local):
+        connector = IncusConnector(self.state, make_host(incus_name="mycontainer"))
+        destination = make_temp_filename()
+        with open(destination, "wb") as f:
+            f.write(b"previous content")
+
+        mock_local.return_value.run_shell_command.return_value = (False, MagicMock(stderr="boom"))
+
+        with self.assertRaises(IOError):
+            connector.get_file("/src/file", destination)
+
+        # A failed pull must not truncate a destination that is still holding its old content.
+        with open(destination, "rb") as f:
+            self.assertEqual(f.read(), b"previous content")
+
+        os.remove(destination)

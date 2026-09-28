@@ -43,7 +43,10 @@ pyinfra @incus/my-container exec -- hostname
 # Connect to a remote instance (configured in `incus remote list`)
 pyinfra @incus/my-remote:my-container exec -- hostname
 
-# Run on ALL instances
+# Run on ALL instances of the local daemon
+pyinfra @incus --limit 5 exec -- hostname
+
+# Run on ALL instances of one remote
 pyinfra @incus/my-remote: --limit 5 exec -- hostname
 ```
 
@@ -135,8 +138,8 @@ limits_config = [...] # Security limits
 sysctl_config = {...} # Kernel parameters
 
 # For Connectors
-incus_project = "default"  # Target a specific Incus project
-incus_user = "root"        # User to run commands as inside the container (default: root)
+incus_project = "myproject"  # Target a specific Incus project (default: the daemon's default)
+incus_remote = "my-remote"   # Remote to prefix the instance with, when it is not in its name
 ```
 
 ## Development
