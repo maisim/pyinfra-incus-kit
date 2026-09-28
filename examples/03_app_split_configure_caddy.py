@@ -39,7 +39,7 @@ mysql.user(
 # We configure Caddy to serve /var/www/html with PHP support
 # myphpmariadbapp usually lives in /var/www/html/myphpmariadbapp/htdocs
 
-# Ensure generic PHP-FPM socket symlink (Trixie might use php8.2-fpm.sock, etc)
+# Ensure generic PHP-FPM socket symlink (Trixie ships php8.4-fpm.sock, not the generic name)
 server.shell(
     name="Ensure generic PHP-FPM socket symlink",
     commands="ln -sf /run/php/php*-fpm.sock /run/php/php-fpm.sock",

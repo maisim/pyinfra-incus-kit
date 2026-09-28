@@ -115,7 +115,7 @@ operations.profile(
 operations.instance(
     name="Ensure my-container exists",
     instance="my-container",
-    image="images:debian/12",
+    image="images:debian/13",
     profiles=["default", "web-profile"],
     running=True,
 )
