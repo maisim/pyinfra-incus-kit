@@ -1,9 +1,11 @@
+import importlib
 import json
 import os
-import pytest
-import importlib
 from unittest.mock import patch
-from .util import FakeState, FakeHost, parse_value
+
+import pytest
+
+from .util import FakeHost, FakeState, parse_value
 
 
 # Helper to locate the test_data directory

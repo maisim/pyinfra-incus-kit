@@ -1,7 +1,8 @@
 import json
-import subprocess
-import pytest
 import shutil
+import subprocess
+
+import pytest
 
 # Check if incus is available locally
 INCUS_AVAILABLE = shutil.which("incus") is not None

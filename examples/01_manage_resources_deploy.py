@@ -1,4 +1,5 @@
 from pyinfra import host
+
 from pyinfra_incus import operations
 
 # Fetch configuration from inventory data (see 01_manage_resources_inventory.py)

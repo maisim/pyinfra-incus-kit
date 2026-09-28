@@ -1,0 +1,11 @@
+{
+  "kwargs": {
+    "instance": "c2",
+    "image": "images:ubuntu/22.04",
+    "wait_until_ready": false
+  },
+  "facts": {
+    "IncusInstances": {}
+  },
+  "commands": ["incus launch images:ubuntu/22.04 c2"]
+}

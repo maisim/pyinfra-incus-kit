@@ -1,5 +1,7 @@
 import json
+
 from pyinfra import host
+
 from pyinfra_incus import operations
 
 # usage: pyinfra @local deploy_op.py --data op=network --data args='{"network": "name"}'

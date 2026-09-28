@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING
 import click
 from pyinfra import local, logger
 from pyinfra.api.command import QuoteString, StringCommand
-from pyinfra.api.exceptions import InventoryError
 from pyinfra.api.util import get_file_io
 from pyinfra.connectors.base import BaseConnector, DataMeta
 from pyinfra.connectors.local import LocalConnector
@@ -195,6 +194,48 @@ class IncusConnector(BaseConnector):
             self.ssh.disconnect()
         else:
             self.local.disconnect()
+
+    @override
+    def get_runtime_id(self) -> str:
+        return self._get_instance_name()
+
+    def wrap_exec_command(self, command: StringCommand, container_id: str) -> StringCommand:
+        instance = self._get_instance_name()
+        project_args = self._get_project_args()
+        return StringCommand(
+            self.cmd,
+            "exec",
+            *project_args,
+            instance,
+            "--",
+            "sh",
+            "-c",
+            QuoteString(command),
+        )
+
+    def wrap_copy_into(self, src_on_parent: str, dest: str, container_id: str) -> StringCommand:
+        instance = self._get_instance_name()
+        project_args = self._get_project_args()
+        return StringCommand(
+            self.cmd,
+            "file",
+            "push",
+            *project_args,
+            QuoteString(src_on_parent),
+            QuoteString(f"{instance}/{dest}"),
+        )
+
+    def wrap_copy_out(self, src: str, dest_on_parent: str, container_id: str) -> StringCommand:
+        instance = self._get_instance_name()
+        project_args = self._get_project_args()
+        return StringCommand(
+            self.cmd,
+            "file",
+            "pull",
+            *project_args,
+            QuoteString(f"{instance}/{src}"),
+            QuoteString(dest_on_parent),
+        )
 
     @override
     def run_shell_command(
@@ -534,233 +575,3 @@ class LXCConnector(IncusConnector):
                 {"incus_name": instance_name},
                 ["@lxc"],
             )
-
-
-class IncusSSHConnector(BaseConnector):
-    """
-    The Incus SSH connector allows you to target Incus instances on a remote machine via
-    SSH.
-
-    Inventory syntax: ``@incusssh/user@host:instance``
-    """
-
-    cmd = "incus"
-    handles_execution = True
-    ssh: SSHConnector
-
-    data_cls = ConnectorData
-    data_meta = connector_data_meta
-    data: ConnectorData
-
-    def __init__(self, state: "State", host: "Host"):
-        super().__init__(state, host)
-        self.ssh = SSHConnector(state, host)
-
-    @override
-    @staticmethod
-    def make_names_data(name: str | None = None):
-        if not name:
-            raise InventoryError("No ssh host and incus instance provided!")
-
-        try:
-            hostname, instance = name.split(":", 1)
-        except ValueError:
-            raise InventoryError("Invalid format, expected user@host:instance")
-
-        ssh_user = None
-        ssh_hostname = hostname
-        if "@" in hostname:
-            ssh_user, ssh_hostname = hostname.rsplit("@", 1)
-
-        data: dict = {
-            "ssh_hostname": ssh_hostname,
-            "incus_name": instance,
-        }
-        if ssh_user is not None:
-            data["ssh_user"] = ssh_user
-
-        yield (
-            f"@incusssh/{hostname}:{instance}",
-            data,
-            ["@incusssh"],
-        )
-
-    def _get_instance_name(self) -> str:
-        name = self.data["incus_name"]
-        return name
-
-    def _get_project_args(self) -> list[str]:
-        project = self.data.get("incus_project")
-        if project:
-            return ["--project", project]
-        return []
-
-    @override
-    def connect(self) -> None:
-        self.ssh.connect()
-
-    @override
-    def disconnect(self) -> None:
-        self.ssh.disconnect()
-
-    @override
-    def run_shell_command(
-        self,
-        command: StringCommand,
-        print_output: bool = False,
-        print_input: bool = False,
-        **arguments: Unpack["ConnectorArguments"],
-    ) -> tuple[bool, CommandOutput]:
-        local_arguments = extract_control_arguments(arguments)
-
-        instance_name = self._get_instance_name()
-        project_args = self._get_project_args()
-
-        command = make_unix_command_for_host(self.state, self.host, command, **arguments)
-        command = StringCommand(QuoteString(command))
-
-        incus_command = StringCommand(
-            self.cmd,
-            "exec",
-            *project_args,
-            instance_name,
-            "--",
-            "sh",
-            "-c",
-            command,
-        )
-
-        return self.ssh.run_shell_command(
-            incus_command,
-            print_output=print_output,
-            print_input=print_input,
-            **local_arguments,
-        )
-
-    @override
-    def put_file(
-        self,
-        filename_or_io,
-        remote_filename,
-        remote_temp_filename=None,  # ignored
-        print_output=False,
-        print_input=False,
-        **kwargs,  # ignored (sudo/etc)
-    ) -> bool:
-        fd, local_temp_filename = mkstemp()
-        # remote_temp_filename (on ssh host)
-        ssh_temp_filename = self.host.get_temp_filename(local_temp_filename)
-
-        try:
-            with get_file_io(filename_or_io) as file_io:
-                with open(local_temp_filename, "wb") as temp_f:
-                    data = file_io.read()
-                    if isinstance(data, str):
-                        data = data.encode()
-                    temp_f.write(data)
-
-            # 1. Upload to SSH host
-            if not self.ssh.put_file(local_temp_filename, ssh_temp_filename):
-                raise IOError("Failed to upload file to SSH host")
-
-            # 2. Push to container
-            instance_name = self._get_instance_name()
-            project_args = self._get_project_args()
-            container_path = f"{instance_name}/{remote_filename}"
-
-            incus_command = StringCommand(
-                self.cmd,
-                "file",
-                "push",
-                *project_args,
-                ssh_temp_filename,
-                container_path,
-            )
-
-            status, output = self.ssh.run_shell_command(
-                incus_command,
-                print_output=print_output,
-                print_input=print_input,
-            )
-
-            # Cleanup SSH temp file
-            self.ssh.run_shell_command(StringCommand("rm", "-f", ssh_temp_filename))
-
-        finally:
-            os.close(fd)
-            os.remove(local_temp_filename)
-
-        if not status:
-            raise IOError(output.stderr)
-
-        if print_output:
-            click.echo(
-                "{0}file uploaded to instance: {1}".format(
-                    self.host.print_prefix,
-                    remote_filename,
-                ),
-                err=True,
-            )
-        return status
-
-    @override
-    def get_file(
-        self,
-        remote_filename,
-        filename_or_io,
-        remote_temp_filename=None,  # ignored
-        print_output=False,
-        print_input=False,
-        **kwargs,  # ignored (sudo/etc)
-    ) -> bool:
-        fd, local_temp_filename = mkstemp()
-        ssh_temp_filename = self.host.get_temp_filename(local_temp_filename)
-
-        try:
-            instance_name = self._get_instance_name()
-            project_args = self._get_project_args()
-            container_path = f"{instance_name}/{remote_filename}"
-
-            # 1. Pull from container to SSH host
-            incus_command = StringCommand(
-                self.cmd,
-                "file",
-                "pull",
-                *project_args,
-                container_path,
-                ssh_temp_filename,
-            )
-
-            status, output = self.ssh.run_shell_command(
-                incus_command,
-                print_output=print_output,
-                print_input=print_input,
-            )
-
-            if not status:
-                raise IOError(output.stderr)
-
-            # 2. Download from SSH host
-            if not self.ssh.get_file(ssh_temp_filename, local_temp_filename):
-                raise IOError("Failed to download file from SSH host")
-
-            # Cleanup SSH temp file
-            self.ssh.run_shell_command(StringCommand("rm", "-f", ssh_temp_filename))
-
-            with open(local_temp_filename, "rb") as temp_f:
-                with get_file_io(filename_or_io, "wb") as file_io:
-                    data = temp_f.read()
-                    file_io.write(data)
-        finally:
-            os.close(fd)
-            os.remove(local_temp_filename)
-
-        if print_output:
-            click.echo(
-                "{0}file downloaded from instance: {1}".format(
-                    self.host.print_prefix,
-                    remote_filename,
-                ),
-                err=True,
-            )
-        return status

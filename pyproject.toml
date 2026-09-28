@@ -25,7 +25,6 @@ classifiers = [
 [project.entry-points."pyinfra.connectors"]
 incus = "pyinfra_incus.connectors.incus:IncusConnector"
 lxc = "pyinfra_incus.connectors.incus:LXCConnector"
-incusssh = "pyinfra_incus.connectors.incus:IncusSSHConnector"
 
 [build-system]
 requires = ["hatchling"]
@@ -53,7 +52,7 @@ directory = "htmlcov"
 line-length = 120
 target-version = "py310"
 
-[tool.lint]
+[tool.ruff.lint]
 select = ["E", "F", "W", "I", "N"]
 
 [tool.mypy]
