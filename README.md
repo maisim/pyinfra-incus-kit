@@ -57,13 +57,23 @@ If you want to manage containers on a remote server **without** exposing the Inc
 ```bash
 # Syntax: @ssh/<ssh-host>/@incus/<instance-name>
 # pyinfra will SSH to <ssh-host> and run `incus exec <instance-name>` there.
-pyinfra @ssh/user@192.168.1.50/@incus/my-container exec -- hostname
+pyinfra @ssh/192.168.1.50/@incus/my-container exec -- hostname
 ```
 
-Instances living outside the `default` project need the project as connector data:
+A chain segment is a host, not a URL, and both layers share that host's data - so the SSH user
+and the project are passed as data rather than written into the target:
 
 ```bash
-pyinfra --data incus_project=myproject @ssh/user@192.168.1.50/@incus/my-container exec -- hostname
+pyinfra \
+  --data ssh_user=myuser \
+  --data incus_project=myproject \
+  @ssh/192.168.1.50/@incus/my-container exec -- hostname
+```
+
+An `~/.ssh/config` entry for the host works too, and keeps the command short:
+
+```bash
+pyinfra @ssh/myserver/@incus/my-container exec -- hostname
 ```
 
 ### 2. Operations (Manage Resources)

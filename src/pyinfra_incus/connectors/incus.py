@@ -87,6 +87,9 @@ class IncusConnector(BaseConnector):
     + ``incus_project``: project name for the instance
     + ``incus_remote``: remote name to prefix instance with (if not already set)
 
+    A chain segment is a host rather than a URL, and the layers share that host's data: the SSH
+    user goes through ``--data ssh_user=<user>``, not through a ``user@`` prefix.
+
     Example:
 
     .. code:: shell
@@ -98,7 +101,7 @@ class IncusConnector(BaseConnector):
         pyinfra @incus/remote:my-instance exec -- echo "hello"
 
         # Same instance, with `incus` running on the other end of an SSH connection
-        pyinfra @ssh/user@myserver.net/@incus/remote:my-instance exec -- echo "hello"
+        pyinfra @ssh/myserver.net/@incus/remote:my-instance exec -- echo "hello"
     """
 
     cmd = "incus"
