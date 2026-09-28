@@ -22,7 +22,9 @@ stages:
   - publish
 
 default:
-  image: ghcr.io/astral-sh/uv:python3.12-bookworm-slim
+  # Trixie rather than bookworm: uv stopped publishing bookworm variants, so that tag has not been
+  # rebuilt since February 2026 and still carries uv 0.9.30, where trixie ships 0.12.19.
+  image: ghcr.io/astral-sh/uv:python3.12-trixie-slim
   cache:
     key:
       files:
