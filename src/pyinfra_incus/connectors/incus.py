@@ -56,6 +56,18 @@ def _list_instances(cmd: str, name: str | None) -> list[str]:
     return [f"{remote_prefix}{row['name']}" for row in json.loads(output)]
 
 
+def _make_names_data(cmd: str, prefix: str, name: str | None):
+    # A name ending in `:` is a remote and nothing else, so it lists that remote's instances, as
+    # the incus CLI does. Any other name is a single instance, targeted without listing - which is
+    # also what lets a chain layer expand to exactly one host, without a local incus binary.
+    if name and not name.endswith(":"):
+        yield (f"{prefix}/{name}", {"incus_name": name}, [prefix])
+        return
+
+    for instance_name in _list_instances(cmd, name):
+        yield (f"{prefix}/{instance_name}", {"incus_name": instance_name}, [prefix])
+
+
 class IncusConnector(BaseConnector):
     """
     Target Incus instances as inventory, running the ``incus`` CLI locally.
@@ -65,8 +77,10 @@ class IncusConnector(BaseConnector):
 
     You can use the inventory syntax:
 
-    + ``@incus/<name>``
-    + ``@incus/<remote>:<name>``
+    + ``@incus``: every instance of the local daemon
+    + ``@incus/<remote>:``: every instance of a remote
+    + ``@incus/<name>``: a single instance
+    + ``@incus/<remote>:<name>``: a single instance of a remote
 
     Optional inventory data:
 
@@ -88,6 +102,7 @@ class IncusConnector(BaseConnector):
     """
 
     cmd = "incus"
+    name_prefix = "@incus"
 
     handles_execution = True
 
@@ -105,29 +120,13 @@ class IncusConnector(BaseConnector):
     @staticmethod
     def make_names_data(name: str | None = None):
         """
-        Inventory can target a single instance or list all instances when no name is
-        provided.
+        Inventory can target a single instance, or list instances.
 
-        + None: list all instances from local daemon
-        + <remote>: list all instances from a remote
-        + <remote>:<name> or <name>: target a single instance
+        + None: list every instance of the local daemon
+        + <remote>: list every instance of a remote
+        + <name> or <remote>:<name>: target a single instance
         """
-        if name:
-            # A named target is yielded as-is, without listing: listing needs a local `incus`
-            # binary, and a connector used as a chain layer must expand to exactly one host.
-            yield (
-                f"@incus/{name}",
-                {"incus_name": name},
-                ["@incus"],
-            )
-            return
-
-        for instance_name in _list_instances(IncusConnector.cmd, name):
-            yield (
-                f"@incus/{instance_name}",
-                {"incus_name": instance_name},
-                ["@incus"],
-            )
+        yield from _make_names_data(IncusConnector.cmd, IncusConnector.name_prefix, name)
 
     def _get_instance_name(self) -> str:
         """
@@ -335,23 +334,9 @@ class LXCConnector(IncusConnector):
     """
 
     cmd = "lxc"
+    name_prefix = "@lxc"
 
     @override
     @staticmethod
     def make_names_data(name: str | None = None):
-        if name:
-            # A named target is yielded as-is, without listing: listing needs a local `lxc`
-            # binary, and a connector used as a chain layer must expand to exactly one host.
-            yield (
-                f"@lxc/{name}",
-                {"incus_name": name},
-                ["@lxc"],
-            )
-            return
-
-        for instance_name in _list_instances(LXCConnector.cmd, name):
-            yield (
-                f"@lxc/{instance_name}",
-                {"incus_name": instance_name},
-                ["@lxc"],
-            )
+        yield from _make_names_data(LXCConnector.cmd, LXCConnector.name_prefix, name)

@@ -54,6 +54,22 @@ class TestIncusConnector(unittest.TestCase):
         mock_list_instances.assert_not_called()
 
     @patch("pyinfra_incus.connectors.incus._list_instances")
+    def test_a_remote_lists_its_instances(self, mock_list_instances):
+        # `@incus/<remote>:` is a remote and nothing else, so it lists, as the incus CLI does.
+        mock_list_instances.return_value = ["my-remote:container-a", "my-remote:container-b"]
+
+        data = list(IncusConnector.make_names_data("my-remote:"))
+
+        self.assertEqual(
+            data,
+            [
+                ("@incus/my-remote:container-a", {"incus_name": "my-remote:container-a"}, ["@incus"]),
+                ("@incus/my-remote:container-b", {"incus_name": "my-remote:container-b"}, ["@incus"]),
+            ],
+        )
+        mock_list_instances.assert_called_once_with("incus", "my-remote:")
+
+    @patch("pyinfra_incus.connectors.incus._list_instances")
     def test_the_local_daemon_is_listed_without_a_name(self, mock_list_instances):
         mock_list_instances.return_value = ["mycontainer"]
 
@@ -69,6 +85,19 @@ class TestIncusConnector(unittest.TestCase):
         expected = [("@lxc/mycontainer", {"incus_name": "mycontainer"}, ["@lxc"])]
         self.assertEqual(data, expected)
         mock_list_instances.assert_not_called()
+
+    @patch("pyinfra_incus.connectors.incus._list_instances")
+    def test_lxc_lists_a_remote(self, mock_list_instances):
+        # LXC shares the Incus implementation, differing only by its binary and name prefix.
+        mock_list_instances.return_value = ["my-remote:container-a"]
+
+        data = list(LXCConnector.make_names_data("my-remote:"))
+
+        self.assertEqual(
+            data,
+            [("@lxc/my-remote:container-a", {"incus_name": "my-remote:container-a"}, ["@lxc"])],
+        )
+        mock_list_instances.assert_called_once_with("lxc", "my-remote:")
 
     @patch("pyinfra_incus.connectors.incus.LocalConnector")
     def test_run_shell_command_local(self, mock_local):
