@@ -11,7 +11,6 @@ from pyinfra.api.command import QuoteString, StringCommand
 from pyinfra.api.util import get_file_io
 from pyinfra.connectors.base import BaseConnector, DataMeta
 from pyinfra.connectors.local import LocalConnector
-from pyinfra.connectors.ssh import SSHConnector
 from pyinfra.connectors.util import (
     CommandOutput,
     extract_control_arguments,
@@ -44,25 +43,29 @@ def _list_instances(cmd: str, name: str | None) -> list[str]:
         output = local.shell(command)
         return [row["name"] for row in json.loads(output)]
 
-    command = f"{cmd} list --format=json {name}"
-    output = local.shell(command)
-
+    # A bare remote (`remote:`) filters the listing to that remote: its instances have to be
+    # yielded qualified, or they cannot be targeted afterwards.
     remote_prefix = ""
     if ":" in name:
         remote_prefix = name.split(":", 1)[0] + ":"
 
-    return [f"{remote_prefix}{row['name']}" if remote_prefix else row["name"] for row in json.loads(output)]
+    command = f"{cmd} list --format=json {name}"
+    output = local.shell(command)
+
+    return [f"{remote_prefix}{row['name']}" for row in json.loads(output)]
 
 
 class IncusConnector(BaseConnector):
     """
-    The Incus connector allows you to target Incus instances as inventory.
+    Target Incus instances as inventory, running the ``incus`` CLI locally.
+
+    To run it on a remote host instead - without exposing the Incus API or installing the client
+    locally - use it as a layer of the ``@chain`` connector: ``@ssh/<host>/@incus/<instance>``.
 
     You can use the inventory syntax:
 
     + ``@incus/<name>``
     + ``@incus/<remote>:<name>``
-    + ``@incus/<ssh-host>:<name>``
 
     Optional inventory data:
 
@@ -79,8 +82,8 @@ class IncusConnector(BaseConnector):
         # Instance on a remote incus server (configured in local incus)
         pyinfra @incus/remote:my-instance exec -- echo "hello"
 
-        # Instance on a remote server via SSH (SSH tunnel)
-        pyinfra @incus/user@myserver.net:my-instance exec -- echo "hello"
+        # Same instance, with `incus` running on the other end of an SSH connection
+        pyinfra @ssh/user@myserver.net/@incus/remote:my-instance exec -- echo "hello"
     """
 
     cmd = "incus"
@@ -92,46 +95,10 @@ class IncusConnector(BaseConnector):
     data: ConnectorData
 
     local: LocalConnector
-    ssh: SSHConnector | None
 
     def __init__(self, state: "State", host: "Host"):
         super().__init__(state, host)
         self.local = LocalConnector(state, host)
-        self.ssh = None
-
-        # Check if we are targeting a remote host via SSH
-        # We start by checking if we can execute 'incus' locally
-        from shutil import which
-
-        has_local_incus = bool(which("incus"))
-
-        name = self.data["incus_name"]
-
-        # Heuristic: if we don't have local incus, OR if the name format implies an SSH host
-        # For now, we assume if local incus is missing, we MUST use SSH if a remote is specified.
-        # But we need to know WHERE to connect.
-        # Syntax: @incus/hostname:container
-
-        target_remote = None
-        target_container = name
-
-        if ":" in name:
-            target_remote, target_container = name.rsplit(":", 1)
-
-        # logic:
-        # If we have a remote part (ssh-host:container), and we assume it's an SSH host because:
-        # 1. We wanted to support this feature.
-        # 2. Maybe local incus is missing.
-
-        if target_remote and not has_local_incus:
-            # We assume target_remote is an SSH host
-            self.ssh = SSHConnector(state, host)
-            # We force the SSH hostname to be the remote part
-            self.ssh.data["ssh_hostname"] = target_remote
-            # We update the container name to be just the container part for commands
-            self.data["incus_name"] = target_container
-            # We clear the remote part from data to avoid double prefixing
-            self.data["incus_remote"] = None
 
     @override
     @staticmethod
@@ -145,8 +112,8 @@ class IncusConnector(BaseConnector):
         + <remote>:<name> or <name>: target a single instance
         """
         if name:
-            # If a specific name is given, we just yield it.
-            # This allows targeting instances even if listing them is not possible locally.
+            # A named target is yielded as-is, without listing: listing needs a local `incus`
+            # binary, and a connector used as a chain layer must expand to exactly one host.
             yield (
                 f"@incus/{name}",
                 {"incus_name": name},
@@ -162,38 +129,34 @@ class IncusConnector(BaseConnector):
             )
 
     def _get_instance_name(self) -> str:
+        """
+        The instance as the incus CLI expects it: ``<remote>:<name>`` when the remote was given as
+        connector data rather than as part of the name.
+        """
+
         name = self.data["incus_name"]
-        # If we are using SSH, we have already split the remote part in __init__
-        # and updated incus_name to be just the container name.
-        # But if we are local, we might depend on incus_remote.
-
-        if self.ssh:
-            return name
-
         remote = self.data.get("incus_remote")
+
         if remote and ":" not in name:
             return f"{remote}:{name}"
+
         return name
 
     def _get_project_args(self) -> list[str]:
         project = self.data.get("incus_project")
+
         if project:
             return ["--project", project]
+
         return []
 
     @override
     def connect(self) -> None:
-        if self.ssh:
-            self.ssh.connect()
-        else:
-            self.local.connect()
+        self.local.connect()
 
     @override
     def disconnect(self) -> None:
-        if self.ssh:
-            self.ssh.disconnect()
-        else:
-            self.local.disconnect()
+        self.local.disconnect()
 
     @override
     def get_runtime_id(self) -> str:
@@ -205,11 +168,10 @@ class IncusConnector(BaseConnector):
         # get_runtime_id(): use it rather than resolving the instance name a second time.
         # Instances inherit stdin from the parent process, so a file uploaded through a chain
         # (streamed into a `cat` in the target) needs no extra flag.
-        project_args = self._get_project_args()
         return StringCommand(
             self.cmd,
             "exec",
-            *project_args,
+            *self._get_project_args(),
             container_id,
             "--",
             "sh",
@@ -227,72 +189,14 @@ class IncusConnector(BaseConnector):
     ) -> tuple[bool, CommandOutput]:
         local_arguments = extract_control_arguments(arguments)
 
-        instance_name = self._get_instance_name()
-        project_args = self._get_project_args()
-
-        # When using SSH, we need to generate the command as if it was running on the SSH host
-        # The SSH host becomes the "local" machine for the purpose of running incus.
-
-        if self.ssh:
-            # We are running ON the ssh host. The command we want to run is `incus exec ...`
-            # The command passed to us is meant to run INSIDE the container.
-
-            # 1. Prepare the command for the container (standard unix command inside container)
-            # Use the BaseConnector/util logic to format the command (sudo, env, etc)
-            # BUT: self.host refers to the container.
-            # SSHConnector.run_shell_command will ALSO wrap the command with sudo/env if we pass arguments.
-            # We need to be careful not to wrap twice if we pass arguments to ssh.run_shell_command.
-
-            # The structure is:
-            # SSH -> incus exec -> sh -c "command"
-
-            # We construct the inner command (sh -c "...")
-            # We wrap it in `incus exec ...`
-            # We pass THAT to ssh.run_shell_command.
-
-            # To correctly handle sudo inside the container vs sudo for incus command:
-            # Typically user wants sudo INSIDE the container? Or sudo to run incus?
-            # 'sudo' argument in pyinfra usually applies to the immediate command execution.
-            # If we want sudo inside the container, incus handles that (it runs as root by default).
-            # If we want sudo to run incus, that's on the host.
-
-            # For now, let's assume the user has access to incus without sudo (group incus-admin).
-            # And inside the container, we run as root by default with incus exec.
-
-            inner_command = make_unix_command_for_host(self.state, self.host, command, **arguments)
-            inner_command_quoted = QuoteString(inner_command)
-
-            incus_command = StringCommand(
-                self.cmd,
-                "exec",
-                *project_args,
-                instance_name,
-                "--",
-                "sh",
-                "-c",
-                inner_command_quoted,
-            )
-
-            # We run this command via SSH. The command itself was already wrapped above, so
-            # the escalation arguments must not be applied a second time - but the transport
-            # ones (stdin, stdout, pty, timeout, success codes) belong to this SSH connection.
-            # Without them a `_stdin` payload or a `_stdout` sink is silently dropped here
-            # rather than reaching the container, as the local branch below does.
-            return self.ssh.run_shell_command(
-                incus_command,
-                print_output=print_output,
-                print_input=print_input,
-                **local_arguments,
-            )
-
         command = make_unix_command_for_host(self.state, self.host, command, **arguments)
         command = StringCommand(QuoteString(command))
 
         incus_command = StringCommand(
             self.cmd,
             "exec",
-            *project_args,
-            instance_name,
+            *self._get_project_args(),
+            self._get_instance_name(),
             "--",
             "sh",
             "-c",
@@ -322,62 +226,6 @@ class IncusConnector(BaseConnector):
         Upload a file/IO object to the target instance using ``incus file push``.
         """
 
-        if self.ssh:
-            # Strategy: Upload to temp file on SSH host, then push to container
-            # We can't easily use mkstemp on the remote host without a command.
-            # We'll generate a random name.
-            import uuid
-
-            temp_remote_ssh_path = f"/tmp/pyinfra-incus-upload-{uuid.uuid4()}"
-
-            try:
-                # 1. Upload to SSH host
-                status = self.ssh.put_file(
-                    filename_or_io,
-                    temp_remote_ssh_path,
-                    print_output=print_output,
-                    print_input=print_input,
-                )
-                if not status:
-                    raise IOError("Failed to upload file to intermediate SSH host")
-
-                # 2. Push from SSH host to Container
-                instance_name = self._get_instance_name()
-                project_args = self._get_project_args()
-                remote_path = f"{instance_name}/{remote_filename}"
-
-                incus_command = StringCommand(
-                    self.cmd,
-                    "file",
-                    "push",
-                    *project_args,
-                    temp_remote_ssh_path,
-                    remote_path,
-                )
-
-                status, output = self.ssh.run_shell_command(
-                    incus_command,
-                    print_output=print_output,  # Maybe suppress these intermediate outputs?
-                    print_input=print_input,
-                )
-
-                if not status:
-                    raise IOError(output.stderr)
-
-            finally:
-                # Cleanup temp file on SSH host
-                self.ssh.run_shell_command(StringCommand("rm", "-f", temp_remote_ssh_path))
-
-            if print_output:
-                click.echo(
-                    "{0}file uploaded to instance: {1}".format(
-                        self.host.print_prefix,
-                        remote_filename,
-                    ),
-                    err=True,
-                )
-            return True
-
         fd, temp_filename = mkstemp()
 
         try:
@@ -390,15 +238,13 @@ class IncusConnector(BaseConnector):
 
                     temp_f.write(data)
 
-            instance_name = self._get_instance_name()
-            project_args = self._get_project_args()
-            remote_path = f"{instance_name}/{remote_filename}"
+            remote_path = f"{self._get_instance_name()}/{remote_filename}"
 
             incus_command = StringCommand(
                 self.cmd,
                 "file",
                 "push",
-                *project_args,
+                *self._get_project_args(),
                 temp_filename,
                 remote_path,
             )
@@ -440,73 +286,16 @@ class IncusConnector(BaseConnector):
         Download a file from the target instance using ``incus file pull``.
         """
 
-        if self.ssh:
-            # Strategy: Pull from container to temp file on SSH host, then download
-            import uuid
-
-            temp_remote_ssh_path = f"/tmp/pyinfra-incus-download-{uuid.uuid4()}"
-
-            try:
-                instance_name = self._get_instance_name()
-                project_args = self._get_project_args()
-                remote_path = f"{instance_name}/{remote_filename}"
-
-                # 1. Pull to SSH host
-                incus_command = StringCommand(
-                    self.cmd,
-                    "file",
-                    "pull",
-                    *project_args,
-                    remote_path,
-                    temp_remote_ssh_path,
-                )
-
-                status, output = self.ssh.run_shell_command(
-                    incus_command,
-                    print_output=print_output,
-                    print_input=print_input,
-                )
-
-                if not status:
-                    raise IOError(output.stderr)
-
-                # 2. Download from SSH host
-                status = self.ssh.get_file(
-                    temp_remote_ssh_path,
-                    filename_or_io,
-                    print_output=print_output,
-                    print_input=print_input,
-                )
-
-                if not status:
-                    raise IOError("Failed to download file from intermediate SSH host")
-
-            finally:
-                # Cleanup temp file on SSH host
-                self.ssh.run_shell_command(StringCommand("rm", "-f", temp_remote_ssh_path))
-
-            if print_output:
-                click.echo(
-                    "{0}file downloaded from instance: {1}".format(
-                        self.host.print_prefix,
-                        remote_filename,
-                    ),
-                    err=True,
-                )
-            return True
-
         fd, temp_filename = mkstemp()
 
         try:
-            instance_name = self._get_instance_name()
-            project_args = self._get_project_args()
-            remote_path = f"{instance_name}/{remote_filename}"
+            remote_path = f"{self._get_instance_name()}/{remote_filename}"
 
             incus_command = StringCommand(
                 self.cmd,
                 "file",
                 "pull",
-                *project_args,
+                *self._get_project_args(),
                 remote_path,
                 temp_filename,
             )
