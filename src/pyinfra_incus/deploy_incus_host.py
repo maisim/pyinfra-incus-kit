@@ -127,7 +127,7 @@ def _apt_install(codename: str):
 
     add_base_repo = apt.repo(
         name="Configure base apt repo",
-        src=f"deb http://deb.debian.org/debian {codename} main contrib non-free",
+        src=(f"deb http://deb.debian.org/debian {codename} main contrib non-free non-free-firmware"),
     )
 
     apt.packages(

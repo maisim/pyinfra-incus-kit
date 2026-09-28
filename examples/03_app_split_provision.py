@@ -5,6 +5,6 @@ from pyinfra_incus import operations
 operations.instance(
     name="Create MyPhpMariaDBApp container (Debian Trixie)",
     instance="myphpmariadbapp",
-    image="images:debian/trixie",  # Trixie is Debian 13 (testing)
+    image="images:debian/trixie",  # Debian 13
     running=True,
 )

@@ -267,7 +267,7 @@ def profile(
 @operation()
 def instance(
     instance: str,
-    image: str = "images:debian/12",
+    image: str = "images:debian/13",
     profiles: list[str] | None = None,
     config: dict | None = None,
     devices: dict | None = None,
@@ -282,8 +282,8 @@ def instance(
     Manage Incus instances (containers/VMs).
 
     + instance: name of the instance
-    + image: image to use for creation (e.g. images:debian/12). For VMs,
-      use a ``/cloud`` variant (e.g. ``images:debian/12/cloud``) so the
+    + image: image to use for creation (e.g. images:debian/13). For VMs,
+      use a ``/cloud`` variant (e.g. ``images:debian/13/cloud``) so the
       Incus agent is preinstalled and ``incus exec`` works.
     + profiles: list of profiles to apply
     + config: dictionary of instance configuration (passed via ``--config``)

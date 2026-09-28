@@ -41,7 +41,7 @@ operations.profile(
 operations.instance(
     name="Create debian container",
     instance="debian-test",
-    image="images:debian/12",
+    image="images:debian/13",
     profiles=["default", "debian-profile"],
     running=True,
 )
