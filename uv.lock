@@ -1120,7 +1120,6 @@ wheels = [
 
 [[package]]
 name = "pyinfra-incus"
-version = "0.1.0a1"
 source = { editable = "." }
 dependencies = [
     { name = "pyinfra" },
