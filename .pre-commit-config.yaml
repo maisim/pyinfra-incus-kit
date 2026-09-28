@@ -4,7 +4,7 @@ default_language_version:
 repos:
   # general checks (see here: https://pre-commit.com/hooks.html)
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v4.4.0
+    rev: v6.0.0
     hooks:
       - id: check-yaml
         args: [--allow-multiple-documents]
@@ -20,11 +20,12 @@ repos:
         entry: uv run ruff check --fix
         language: system
         types: [python]
+      # Markdown too: since 0.16 ruff formats the Python code blocks it finds in it.
       - id: ruff-format
         name: ruff-format
         entry: uv run ruff format
         language: system
-        types: [python]
+        types_or: [python, markdown]
       # mypy - lint-like type checking, run through uv so it checks against the project's
       # environment: pyinfra comes from the branch carrying the chain API ([tool.uv.sources]),
       # which no release provides yet, and the connector subclasses it.
@@ -34,11 +35,14 @@ repos:
         language: system
         pass_filenames: false
         types: [python]
+      # docformatter - docstring formatting, from the project's environment like the others above,
+      # rather than from a hook environment pinning a third copy of the version.
       - id: docformatter
         name: docformatter
-        entry: docformatter
-        language: python
-        additional_dependencies: [docformatter==1.7.5]
+        entry: uv run docformatter
+        language: system
+        types: [python]
+        pass_filenames: false
         args:
           [
             -r,
@@ -62,10 +66,3 @@ repos:
         name: detect-secrets
         entry: uv run detect-secrets-hook --baseline .secrets.baseline
         language: system
-
-  # prettier - formatting JS, CSS, JSON, Markdown, ...
-  - repo: https://github.com/pre-commit/mirrors-prettier
-    rev: v3.0.3
-    hooks:
-      - id: prettier
-        exclude: ^uv.lock
