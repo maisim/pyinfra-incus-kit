@@ -296,8 +296,9 @@ def instance(
     + present: whether the instance should exist
     + running: whether the instance should be running (if present)
     + wait_until_ready: after launch/start, poll the instance until ``incus exec`` succeeds.
-      Useful when subsequent operations target the instance via ``@incusssh`` and would
-      otherwise race against the boot sequence (default: ``True``).
+      Useful when subsequent operations target the instance via
+      ``@ssh/<host>/@incus/<instance>`` and would otherwise race against the boot sequence
+      (default: ``True``).
     + wait_timeout: maximum seconds to wait when ``wait_until_ready`` is set (default: ``60``)
     + project: Incus project to scope the instance to (default: Incus default project)
     """

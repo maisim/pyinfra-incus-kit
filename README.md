@@ -10,7 +10,7 @@ It also includes a deploy script to **install and configure the Incus server** i
 
 - **Connectors**:
   - `@incus/instance`: Connect to local or remote Incus instances via `incus exec`.
-  - `@incusssh/host:instance`: Connect to an instance via an SSH tunnel through the Incus host (no need for local `incus` CLI).
+  - `@ssh/host/@incus/instance`: Chain through a remote host, running `incus` there instead of locally.
   - `@lxc/instance`: Legacy LXC support.
 - **Operations**: Manage Incus resources idempotently:
   - Networks
@@ -47,14 +47,20 @@ pyinfra @incus/my-remote:my-container exec -- hostname
 pyinfra @incus/my-remote: --limit 5 exec -- hostname
 ```
 
-#### SSH Tunneling (IncusSSH)
+#### Remote instances over SSH
 
-If you want to manage containers on a remote server **without** exposing the Incus API or installing the client locally:
+If you want to manage containers on a remote server **without** exposing the Incus API or installing the client locally, use `@incus` as an inner layer of the `@chain` connector - it then runs on the remote host rather than locally:
 
 ```bash
-# Syntax: @incusssh/<ssh-host>:<instance-name>
+# Syntax: @ssh/<ssh-host>/@incus/<instance-name>
 # pyinfra will SSH to <ssh-host> and run `incus exec <instance-name>` there.
-pyinfra @incusssh/user@192.168.1.50:my-container exec -- hostname
+pyinfra @ssh/user@192.168.1.50/@incus/my-container exec -- hostname
+```
+
+Instances living outside the `default` project need the project as connector data:
+
+```bash
+pyinfra --data incus_project=myproject @ssh/user@192.168.1.50/@incus/my-container exec -- hostname
 ```
 
 ### 2. Operations (Manage Resources)
