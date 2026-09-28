@@ -6,7 +6,10 @@ authors = [
     { name = "Simon Maillard", email = "simon@ogesta.fr" }
 ]
 dependencies = [
-    "pyinfra>=3.0",
+    # The connector API comes with no compatibility guarantees across major versions, so it is
+    # bounded like pyinfra-docker does. The floor will have to become the release that ships
+    # the chain hooks (get_runtime_id, wrap_exec_command) this connector relies on.
+    "pyinfra>=3.10,<4.0",
 ]
 readme = "README.md"
 requires-python = ">= 3.10"
@@ -25,6 +28,13 @@ classifiers = [
 [project.entry-points."pyinfra.connectors"]
 incus = "pyinfra_incus.connectors.incus:IncusConnector"
 lxc = "pyinfra_incus.connectors.incus:LXCConnector"
+
+# The chain hooks this connector type-checks and runs against (get_runtime_id,
+# wrap_exec_command) are not in any release yet, so pyinfra comes from the branch carrying
+# them - PR pyinfra-dev/pyinfra#1780. Remove this section once they ship: the `>=3.10` floor
+# in [project.dependencies] then becomes whatever release brought them.
+[tool.uv.sources]
+pyinfra = { git = "https://github.com/maisim/pyinfra", branch = "feature/chain-connector" }
 
 [build-system]
 requires = ["hatchling", "uv-dynamic-versioning"]
