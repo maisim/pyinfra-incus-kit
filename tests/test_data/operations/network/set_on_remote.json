@@ -1,0 +1,20 @@
+{
+  "kwargs": {
+    "network": "odoo-foundrybr0",
+    "config": {
+      "ipv4.nat": "true"
+    },
+    "remote": "my-remote"
+  },
+  "facts": {
+    "IncusNetworks": [
+      {
+        "name": "odoo-foundrybr0",
+        "config": {}
+      }
+    ]
+  },
+  "commands": [
+    "incus network set my-remote:odoo-foundrybr0 ipv4.nat=true"
+  ]
+}

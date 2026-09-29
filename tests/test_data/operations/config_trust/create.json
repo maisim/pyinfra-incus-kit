@@ -1,0 +1,15 @@
+{
+  "kwargs": {
+    "certificate": "-----BEGIN CERTIFICATE-----\nQUJD\n-----END CERTIFICATE-----",
+    "certificate_name": "acme-ci",
+    "projects": [
+      "acme"
+    ]
+  },
+  "facts": {
+    "IncusCertificates": []
+  },
+  "commands": [
+    "printf %s '-----BEGIN CERTIFICATE-----\nQUJD\n-----END CERTIFICATE-----' | incus config trust add-certificate - --name acme-ci --restricted --projects acme"
+  ]
+}

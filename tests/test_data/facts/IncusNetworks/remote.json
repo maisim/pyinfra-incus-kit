@@ -1,0 +1,6 @@
+{
+  "kwargs": {
+    "remote": "my-remote"
+  },
+  "command": "incus network list my-remote: --format json"
+}

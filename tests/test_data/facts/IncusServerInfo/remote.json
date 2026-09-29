@@ -1,0 +1,6 @@
+{
+  "kwargs": {
+    "remote": "my-remote"
+  },
+  "command": "incus query my-remote:/1.0"
+}

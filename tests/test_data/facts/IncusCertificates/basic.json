@@ -1,0 +1,18 @@
+{
+  "command": "incus config trust list --format json",
+  "output": [
+    "[{\"fingerprint\": \"aa11\", \"name\": \"acme-ci\", \"type\": \"client\", \"restricted\": true, \"projects\": [\"acme\"], \"certificate\": \"QUJD\"}]"
+  ],
+  "fact": [
+    {
+      "fingerprint": "aa11",
+      "name": "acme-ci",
+      "type": "client",
+      "restricted": true,
+      "projects": [
+        "acme"
+      ],
+      "certificate": "QUJD"
+    }
+  ]
+}
