@@ -62,6 +62,13 @@ def project(project: str, config: dict | None = None, present: bool = True, remo
     """
     Manage Incus projects.
 
+    The whole configuration travels in one call, whether the project is created or updated: a
+    project is born restricted, and a change to its restrictions reaches the daemon as a single
+    request. This matters because Incus validates a project's restrictions against the containers
+    it already holds, so a key-per-call loop validates every intermediate state — turning a
+    restriction on and opening an exception for it in two calls is refused, even though the state
+    it was aiming for is coherent.
+
     + project: name of the project
     + config: dictionary of project configuration
     + present: whether the project should exist
@@ -73,22 +80,23 @@ def project(project: str, config: dict | None = None, present: bool = True, remo
     projects = host.get_fact(IncusProjects, remote=remote)
     current_project = projects.get(project)
 
+    wanted = {key: str(value) for key, value in (config or {}).items()}
+
     if present:
-        changed = current_project is None
-        project_config = {}
-
         if current_project is None:
-            yield StringCommand(f"incus project create {target}")
+            command = f"incus project create {target}"
+            for key, value in wanted.items():
+                command += f" --config {key}={shlex.quote(value)}"
+            yield StringCommand(command)
+            return
+
+        current_config = current_project.get("config", {})
+        differing = {key: value for key, value in wanted.items() if current_config.get(key) != value}
+
+        if differing:
+            pairs = " ".join(f"{key}={shlex.quote(value)}" for key, value in differing.items())
+            yield StringCommand(f"incus project set {target} {pairs}")
         else:
-            project_config = current_project.get("config", {})
-
-        if config:
-            for key, value in config.items():
-                if project_config.get(key) != str(value):
-                    changed = True
-                    yield StringCommand(f"incus project set {target} {key}={shlex.quote(str(value))}")
-
-        if not changed:
             host.noop(f"Incus project {project} exists and is up to date")
     else:
         if current_project:

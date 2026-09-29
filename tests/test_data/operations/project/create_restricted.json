@@ -1,0 +1,16 @@
+{
+  "kwargs": {
+    "project": "acme",
+    "config": {
+      "restricted": "true",
+      "restricted.containers.nesting": "allow",
+      "restricted.containers.interception": "allow"
+    }
+  },
+  "facts": {
+    "IncusProjects": {}
+  },
+  "commands": [
+    "incus project create acme --config restricted=true --config restricted.containers.nesting=allow --config restricted.containers.interception=allow"
+  ]
+}
