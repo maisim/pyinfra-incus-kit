@@ -5,6 +5,8 @@ from typing import Iterable
 
 from pyinfra.api import FactBase
 
+from ._remote import qualify, remote_arg, resolve_remote
+
 
 class IncusNetworks(FactBase):
     """
@@ -13,8 +15,9 @@ class IncusNetworks(FactBase):
 
     default = list
 
-    def command(self) -> str:
-        return "incus network list --format json"
+    def command(self, remote: str | None = None) -> str:
+        args = ["incus", "network", "list", *remote_arg(resolve_remote(remote)), "--format json"]
+        return " ".join(args)
 
     def requires_command(self, **kwargs) -> str:
         return "incus"
@@ -30,8 +33,9 @@ class IncusStoragePools(FactBase):
 
     default = list
 
-    def command(self) -> str:
-        return "incus storage list --format json"
+    def command(self, remote: str | None = None) -> str:
+        args = ["incus", "storage", "list", *remote_arg(resolve_remote(remote)), "--format json"]
+        return " ".join(args)
 
     def requires_command(self, **kwargs) -> str:
         return "incus"
@@ -50,8 +54,10 @@ class IncusStorageVolumes(FactBase):
     def requires_command(self, pool: str, **kwargs) -> str:
         return "incus"
 
-    def command(self, pool: str):
-        return f"incus storage volume list {pool} --format json"
+    def command(self, pool: str, remote: str | None = None):
+        # The pool carries the remote: `incus storage volume list [<remote>:]<pool>`.
+        args = ["incus", "storage", "volume", "list", qualify(pool, resolve_remote(remote)), "--format json"]
+        return " ".join(args)
 
     def process(self, output: Iterable[str]):
         return json.loads("".join(output))
@@ -64,10 +70,12 @@ class IncusProfiles(FactBase):
 
     default = dict
 
-    def command(self, project: str | None = None) -> str:
+    def command(self, project: str | None = None, remote: str | None = None) -> str:
+        args = ["incus", "profile", "list", *remote_arg(resolve_remote(remote))]
         if project:
-            return f"incus profile list --format json --project {project}"
-        return "incus profile list --format json"
+            args += ["--project", project]
+        args.append("--format json")
+        return " ".join(args)
 
     def requires_command(self, **kwargs) -> str:
         return "incus"
@@ -84,8 +92,9 @@ class IncusProjects(FactBase):
 
     default = dict
 
-    def command(self) -> str:
-        return "incus project list --format json"
+    def command(self, remote: str | None = None) -> str:
+        args = ["incus", "project", "list", *remote_arg(resolve_remote(remote)), "--format json"]
+        return " ".join(args)
 
     def requires_command(self, **kwargs) -> str:
         return "incus"
@@ -102,10 +111,12 @@ class IncusInstances(FactBase):
 
     default = dict
 
-    def command(self, project: str | None = None) -> str:
+    def command(self, project: str | None = None, remote: str | None = None) -> str:
+        args = ["incus", "list", *remote_arg(resolve_remote(remote))]
         if project:
-            return f"incus list --format json --project {project}"
-        return "incus list --format json"
+            args += ["--project", project]
+        args.append("--format json")
+        return " ".join(args)
 
     def requires_command(self, **kwargs) -> str:
         return "incus"
@@ -122,8 +133,51 @@ class IncusImages(FactBase):
 
     default = list
 
-    def command(self) -> str:
-        return "incus image list --format json"
+    def command(self, remote: str | None = None) -> str:
+        args = ["incus", "image", "list", *remote_arg(resolve_remote(remote)), "--format json"]
+        return " ".join(args)
+
+    def requires_command(self, **kwargs) -> str:
+        return "incus"
+
+    def process(self, output: Iterable[str]):
+        return json.loads("".join(output))
+
+
+class IncusServerInfo(FactBase):
+    """
+    Returns the server's ``/1.0`` payload: version, environment, API extensions.
+
+    Reads the API directly rather than the CLI's formatted output, which is what lets it
+    answer for a remote — including from a machine that runs only the client.
+    """
+
+    default = dict
+
+    def command(self, remote: str | None = None) -> str:
+        return f"incus query {qualify('/1.0', resolve_remote(remote))}"
+
+    def requires_command(self, **kwargs) -> str:
+        return "incus"
+
+    def process(self, output: Iterable[str]):
+        return json.loads("".join(output))
+
+
+class IncusCertificates(FactBase):
+    """
+    Returns a list of the certificates the server trusts.
+
+    Each entry carries ``fingerprint``, ``name``, ``restricted``, ``projects`` and the
+    ``certificate`` itself, base64-encoded, which is what makes a trust relationship comparable
+    without a second call.
+    """
+
+    default = list
+
+    def command(self, remote: str | None = None) -> str:
+        args = ["incus", "config", "trust", "list", *remote_arg(resolve_remote(remote)), "--format json"]
+        return " ".join(args)
 
     def requires_command(self, **kwargs) -> str:
         return "incus"
