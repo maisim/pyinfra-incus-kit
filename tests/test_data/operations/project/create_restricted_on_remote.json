@@ -11,8 +11,6 @@
     "IncusProjects": {}
   },
   "commands": [
-    "incus project create my-remote:acme",
-    "incus project set my-remote:acme restricted=true",
-    "incus project set my-remote:acme restricted.containers.nesting=allow"
+    "incus project create my-remote:acme --config restricted=true --config restricted.containers.nesting=allow"
   ]
 }

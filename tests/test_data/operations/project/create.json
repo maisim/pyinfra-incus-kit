@@ -9,7 +9,6 @@
     "IncusProjects": {}
   },
   "commands": [
-    "incus project create odoo-preprod",
-    "incus project set odoo-preprod features.images=false"
+    "incus project create odoo-preprod --config features.images=false"
   ]
 }
