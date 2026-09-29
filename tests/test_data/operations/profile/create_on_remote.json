@@ -1,0 +1,19 @@
+{
+  "kwargs": {
+    "profile": "p1",
+    "devices": {
+      "eth0": {
+        "type": "nic",
+        "network": "incusbr0"
+      }
+    },
+    "remote": "my-remote"
+  },
+  "facts": {
+    "IncusProfiles": {}
+  },
+  "commands": [
+    "incus profile create my-remote:p1",
+    "incus profile device add my-remote:p1 eth0 nic network=incusbr0"
+  ]
+}

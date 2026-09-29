@@ -1,0 +1,14 @@
+{
+  "kwargs": {
+    "instance": "c2",
+    "image": "images:ubuntu/22.04",
+    "remote": "my-remote"
+  },
+  "facts": {
+    "IncusInstances": {}
+  },
+  "commands": [
+    "incus launch images:ubuntu/22.04 my-remote:c2",
+    "for i in $(seq 1 60); do incus exec my-remote:c2 -- true >/dev/null 2>&1 && exit 0; sleep 1; done; echo \"timed out waiting for c2 to become ready\" >&2; exit 1"
+  ]
+}

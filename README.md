@@ -17,7 +17,8 @@ It also includes a deploy script to **install and configure the Incus server** i
   - Storage Pools & Volumes
   - Profiles
   - Instances (Containers/VMs)
-- **Facts**: Query the state of Incus resources.
+  - Trusted client certificates, restricted to projects
+- **Facts**: Query the state of Incus resources, and of the server itself.
 - **Deploy**: Install Incus server on a Debian host.
 
 ## Installation
@@ -76,6 +77,20 @@ An `~/.ssh/config` entry for the host works too, and keeps the command short:
 pyinfra @ssh/myserver/@incus/my-container exec -- hostname
 ```
 
+#### A remote daemon without SSH
+
+Facts and operations address another server too, taking the remote from the host data - or from
+`INCUS_REMOTE`, which the incus CLI reads as well. A deploy file then runs unchanged on a machine
+that holds nothing but the client, with no daemon and no SSH:
+
+```bash
+pyinfra --data incus_remote=my-remote --data incus_project=myproject @local deploy.py
+```
+
+Every command is emitted as `incus ... my-remote:...`, so the remote is visible in the log. The
+connector is the one exception: it reads the remote from its own data and never from the
+inventory, so a chain layer cannot be redirected at a second server by host data.
+
 ### 2. Operations (Manage Resources)
 
 You can define your infrastructure (Networks, Profiles, Containers) using Python operations.
@@ -119,7 +134,20 @@ operations.instance(
     profiles=["default", "web-profile"],
     running=True,
 )
+
+# Trust a client certificate, confined to one project
+operations.config_trust(
+    name="Trust the tenant certificate",
+    certificate=open("tenant.crt").read(),
+    certificate_name="myproject-ci",
+    restricted=True,
+    projects=("myproject",),
+)
 ```
+
+`config_trust` replaces an entry whose certificate, restriction or project list has changed,
+since `config trust edit` wants an editor and the fingerprint an entry is removed by changes with
+its content. The certificate goes in over stdin, so it never appears in a process list.
 
 See [examples/](examples/) for complete scenarios.
 
@@ -147,10 +175,13 @@ incus_config = {
 limits_config = [...]  # Security limits
 sysctl_config = {...}  # Kernel parameters
 
-# For Connectors
+# For Connectors, Facts and Operations
 incus_project = "myproject"  # Target a specific Incus project (default: the daemon's default)
-incus_remote = "my-remote"  # Remote to prefix the instance with, when it is not in its name
+incus_remote = "my-remote"  # Server to address, when it is not the local daemon
 ```
+
+`incus_remote` reaches a connector only through the target name (`@incus/my-remote:my-container`)
+or its connector data; facts and operations read it from the host data, then from `INCUS_REMOTE`.
 
 ## Development
 

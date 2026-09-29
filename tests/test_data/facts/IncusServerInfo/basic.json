@@ -1,0 +1,12 @@
+{
+  "command": "incus query /1.0",
+  "output": [
+    "{\"api_status\": \"stable\", \"environment\": {\"server_version\": \"7.5.1\"}}"
+  ],
+  "fact": {
+    "api_status": "stable",
+    "environment": {
+      "server_version": "7.5.1"
+    }
+  }
+}

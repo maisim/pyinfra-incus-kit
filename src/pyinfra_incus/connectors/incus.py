@@ -19,6 +19,8 @@ from pyinfra.connectors.util import (
 )
 from typing_extensions import TypedDict, Unpack, override
 
+from .._remote import qualify
+
 if TYPE_CHECKING:
     from pyinfra.api.arguments import ConnectorArguments
     from pyinfra.api.host import Host
@@ -135,15 +137,12 @@ class IncusConnector(BaseConnector):
         """
         The instance as the incus CLI expects it: ``<remote>:<name>`` when the remote was given as
         connector data rather than as part of the name.
+
+        Only the connector's own data is consulted. Host data and ``INCUS_REMOTE`` are deliberately
+        ignored here: as a chain layer this connector already runs against the server it is meant
+        to, and honouring a remote from the inventory would send its commands to a second one.
         """
-
-        name = self.data["incus_name"]
-        remote = self.data.get("incus_remote")
-
-        if remote and ":" not in name:
-            return f"{remote}:{name}"
-
-        return name
+        return qualify(self.data["incus_name"], self.data.get("incus_remote"))
 
     def _get_project_args(self) -> list[str | QuoteString]:
         project = self.data.get("incus_project")

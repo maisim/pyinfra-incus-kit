@@ -1,0 +1,19 @@
+{
+  "kwargs": {
+    "instance": "c2",
+    "present": false,
+    "remote": "my-remote"
+  },
+  "facts": {
+    "IncusInstances": {
+      "c2": {
+        "name": "c2",
+        "status": "Running"
+      }
+    }
+  },
+  "commands": [
+    "incus stop my-remote:c2 --force",
+    "incus delete my-remote:c2"
+  ]
+}

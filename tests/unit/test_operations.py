@@ -1,9 +1,13 @@
 import importlib
+import inspect
 import json
 import os
 from unittest.mock import patch
 
 import pytest
+from pyinfra.api.arguments import all_global_arguments
+
+from pyinfra_incus import operations
 
 from .util import FakeHost, FakeState, parse_value
 
@@ -154,3 +158,32 @@ def test_operation_generation(op_name, filename, data_file):
         cmd_str = cmd.get_raw_value() if hasattr(cmd, "get_raw_value") else str(cmd)
         target = expected_commands[i]
         assert cmd_str == target
+
+
+def test_no_operation_shadows_a_pyinfra_argument():
+    # pyinfra consumes "name" for the operation's own label before calling the function, so a
+    # parameter of that name would silently never receive its value.
+    reserved = {key for key, _ in all_global_arguments()}
+
+    for attribute, value in vars(operations).items():
+        if not hasattr(value, "__wrapped__"):
+            continue
+
+        parameters = set(inspect.signature(value.__wrapped__).parameters)
+        assert not parameters & reserved, f"{attribute} shadows a pyinfra argument"
+
+
+def test_a_certificate_reaches_the_shell_as_one_argument():
+    # A PEM is several lines: unquoted, the shell would run each of them as its own command.
+    certificate = "-----BEGIN CERTIFICATE-----\nQUJD\n-----END CERTIFICATE-----"
+    host = FakeHost()
+    host.get_fact.side_effect = lambda *args, **kwargs: []
+
+    with patch.object(operations, "host", host):
+        commands = [
+            str(command)
+            for command in operations.config_trust.__wrapped__(certificate=certificate, certificate_name="acme-ci")
+        ]
+
+    assert commands[0].startswith("printf %s '-----BEGIN CERTIFICATE-----\n")
+    assert commands[0].endswith("--name acme-ci --restricted")

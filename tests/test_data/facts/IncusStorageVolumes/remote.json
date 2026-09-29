@@ -1,0 +1,7 @@
+{
+  "kwargs": {
+    "pool": "zpool1",
+    "remote": "my-remote"
+  },
+  "command": "incus storage volume list my-remote:zpool1 --format json"
+}
