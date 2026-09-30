@@ -407,9 +407,9 @@ def _pem_body(certificate: str) -> str:
     """
     Return the base64 payload of a PEM certificate.
 
-    That payload is byte for byte what the Incus API reports back as ``certificate``, so a trust
-    relationship can be compared with the value we hold without depending on how Incus computes
-    a fingerprint.
+    Normalising both sides is what makes the comparison mean "the same certificate": the API
+    reports a full PEM document (headers, newlines) and we hold whatever the bundle stored, so the
+    payload is the common denominator — and it says nothing about how Incus computes a fingerprint.
 
     + param certificate: PEM document, header and footer included.
     """
@@ -496,7 +496,10 @@ def config_trust(
         return
 
     if (
-        current.get("certificate") == _pem_body(certificate)
+        # Both sides normalised: Incus reports the certificate as a full PEM document, headers
+        # and newlines included, while what this module holds is its payload. Comparing them raw
+        # is never true, which turned every re-run into a removal followed by an addition.
+        _pem_body(current.get("certificate") or "") == _pem_body(certificate)
         and bool(current.get("restricted")) == restricted
         and sorted(current.get("projects") or []) == sorted(projects)
     ):
