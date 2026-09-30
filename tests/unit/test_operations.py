@@ -173,6 +173,39 @@ def test_no_operation_shadows_a_pyinfra_argument():
         assert not parameters & reserved, f"{attribute} shadows a pyinfra argument"
 
 
+def test_a_trusted_certificate_is_left_alone():
+    """
+    The path that matters on a re-run: nothing to do.
+
+    Incus reports the certificate as a full PEM document while this module compares payloads, so a
+    raw equality test is never true — the certificate was removed and re-added on every run, a
+    window with no trust and a change report that said nothing.
+    """
+    certificate = "-----BEGIN CERTIFICATE-----\nQUJD\n-----END CERTIFICATE-----"
+    host = FakeHost()
+    host.get_fact.side_effect = lambda *args, **kwargs: [
+        {
+            "name": "acme-ci",
+            "fingerprint": "abc",
+            "restricted": True,
+            "projects": ["acme"],
+            "certificate": certificate,
+        }
+    ]
+
+    with patch.object(operations, "host", host):
+        commands = [
+            str(command)
+            for command in operations.config_trust.__wrapped__(
+                certificate=certificate,
+                certificate_name="acme-ci",
+                projects=("acme",),
+            )
+        ]
+
+    assert commands == []
+
+
 def test_a_certificate_reaches_the_shell_as_one_argument():
     # A PEM is several lines: unquoted, the shell would run each of them as its own command.
     certificate = "-----BEGIN CERTIFICATE-----\nQUJD\n-----END CERTIFICATE-----"
