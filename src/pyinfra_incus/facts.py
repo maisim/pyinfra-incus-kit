@@ -7,6 +7,50 @@ from pyinfra.api import FactBase
 
 from ._remote import qualify, remote_arg, resolve_remote
 
+# A fact is gathered before any operation runs, so a project or a pool that an earlier operation of
+# the same deploy creates does not exist yet at that point. The listing would fail, pyinfra would
+# drop the host, and no deploy could ever create a container in a project it is creating itself.
+#
+# `check_preconditions` is what says so: pyinfra returns the fact's empty default instead of
+# running the command, which lets change detection proceed. The fact is fetched again when its own
+# operation runs — nothing is cached — by which time the parent is there. A parent still missing at
+# that point raises, naming what was asked for rather than what was being read.
+
+
+def _missing_project(host, project: str | None, remote: str | None) -> str | None:
+    """
+    Return why *project* cannot be listed, or ``None`` when it can.
+
+    + param host: host to read the project list from.
+    + param project: project the caller asked about, if any.
+    + param remote: Incus remote to address, when not the local daemon.
+    """
+    if not project:
+        return None
+
+    if project in host.get_fact(IncusProjects, remote=remote):
+        return None
+
+    return f"incus project {project!r} does not exist"
+
+
+def _missing_pool(host, pool: str | None, remote: str | None) -> str | None:
+    """
+    Return why *pool* cannot be listed, or ``None`` when it can.
+
+    + param host: host to read the pool list from.
+    + param pool: storage pool the caller asked about, if any.
+    + param remote: Incus remote to address, when not the local daemon.
+    """
+    if not pool:
+        return None
+
+    pools = host.get_fact(IncusStoragePools, remote=remote)
+    if any(entry["name"] == pool for entry in pools):
+        return None
+
+    return f"incus storage pool {pool!r} does not exist"
+
 
 class IncusNetworks(FactBase):
     """
@@ -59,6 +103,9 @@ class IncusStorageVolumes(FactBase):
         args = ["incus", "storage", "volume", "list", qualify(pool, resolve_remote(remote)), "--format json"]
         return " ".join(args)
 
+    def check_preconditions(self, state, host, pool=None, remote=None) -> str | None:
+        return _missing_pool(host, pool, remote)
+
     def process(self, output: Iterable[str]):
         return json.loads("".join(output))
 
@@ -76,6 +123,9 @@ class IncusProfiles(FactBase):
             args += ["--project", project]
         args.append("--format json")
         return " ".join(args)
+
+    def check_preconditions(self, state, host, project=None, remote=None) -> str | None:
+        return _missing_project(host, project, remote)
 
     def requires_command(self, **kwargs) -> str:
         return "incus"
@@ -117,6 +167,9 @@ class IncusInstances(FactBase):
             args += ["--project", project]
         args.append("--format json")
         return " ".join(args)
+
+    def check_preconditions(self, state, host, project=None, remote=None) -> str | None:
+        return _missing_project(host, project, remote)
 
     def requires_command(self, **kwargs) -> str:
         return "incus"
