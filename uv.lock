@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.10"
 resolution-markers = [
     "python_full_version >= '3.15'",
@@ -714,7 +714,7 @@ name = "exceptiongroup"
 version = "1.3.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "typing-extensions", marker = "python_full_version < '3.13'" },
+    { name = "typing-extensions" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/50/79/66800aadf48771f6b62f7eb014e352e5d06856655206165d775e675a02c9/exceptiongroup-1.3.1.tar.gz", hash = "sha256:8b412432c6055b0b7d14c310000ae93352ed6754f70fa8f7c34141f91c4e3219", size = 30371, upload-time = "2025-11-21T23:01:54.787Z" }
 wheels = [
@@ -1428,8 +1428,7 @@ wheels = [
 
 [[package]]
 name = "pyinfra"
-version = "0.0.0.post4588.dev0+c768784f"
-source = { git = "https://github.com/maisim/pyinfra?branch=feature%2Fchain-connector#c768784f2c0e1a02947a27bcf09d8bf0b0f43d05" }
+source = { editable = "../pyinfra" }
 dependencies = [
     { name = "click" },
     { name = "cyclopts" },
@@ -1443,6 +1442,67 @@ dependencies = [
     { name = "typeguard" },
     { name = "types-paramiko" },
     { name = "typing-extensions", marker = "python_full_version < '3.11'" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "click", specifier = ">2" },
+    { name = "cyclopts", specifier = ">=4,<5" },
+    { name = "distro", specifier = ">=1.6,<2" },
+    { name = "gevent", specifier = ">=1.5" },
+    { name = "jinja2", specifier = ">3,<4" },
+    { name = "packaging", specifier = ">=16.1" },
+    { name = "paramiko", specifier = ">=2.11,<6" },
+    { name = "pydantic", specifier = ">=2.11,<3" },
+    { name = "python-dateutil", specifier = ">2,<3" },
+    { name = "typeguard", specifier = ">=4,<5" },
+    { name = "types-paramiko", specifier = ">=2.7,<6" },
+    { name = "typing-extensions", marker = "python_full_version < '3.11'" },
+]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "click", specifier = ">=8.2" },
+    { name = "coverage", specifier = ">=7.7.1,<8" },
+    { name = "freezegun", specifier = ">=1.5.5" },
+    { name = "ipdb" },
+    { name = "ipdbplugin" },
+    { name = "ipython" },
+    { name = "mkdocstrings", extras = ["python"], specifier = ">=0.26.1" },
+    { name = "mypy", specifier = "==1.17.1" },
+    { name = "pyinfra-testing", specifier = ">=0.2.1" },
+    { name = "pytest", specifier = ">=8.3.5,<9" },
+    { name = "pytest-cov", specifier = ">=7.0.0,<8" },
+    { name = "pytest-testinfra", specifier = ">=10.2.2,<11" },
+    { name = "pyyaml", specifier = ">=6.0.2,<7" },
+    { name = "requests", specifier = ">=2.34.2" },
+    { name = "ruff", specifier = "==0.14.0" },
+    { name = "types-cryptography", specifier = ">=3.3.23.2,<4" },
+    { name = "types-paramiko", specifier = ">=2.7,<4" },
+    { name = "types-python-dateutil", specifier = ">2,<3" },
+    { name = "types-pyyaml", specifier = ">6,<7" },
+    { name = "typos", specifier = ">=1.36.2" },
+    { name = "zensical", specifier = ">=0.0.34" },
+]
+docs = [
+    { name = "mkdocstrings", extras = ["python"], specifier = ">=0.26.1" },
+    { name = "zensical", specifier = ">=0.0.34" },
+]
+test = [
+    { name = "click", specifier = ">=8.2" },
+    { name = "coverage", specifier = ">=7.7.1,<8" },
+    { name = "freezegun", specifier = ">=1.5.5" },
+    { name = "mypy", specifier = "==1.17.1" },
+    { name = "pyinfra-testing", specifier = ">=0.2.1" },
+    { name = "pytest", specifier = ">=8.3.5,<9" },
+    { name = "pytest-cov", specifier = ">=7.0.0,<8" },
+    { name = "pytest-testinfra", specifier = ">=10.2.2,<11" },
+    { name = "pyyaml", specifier = ">=6.0.2,<7" },
+    { name = "ruff", specifier = "==0.14.0" },
+    { name = "types-cryptography", specifier = ">=3.3.23.2,<4" },
+    { name = "types-paramiko", specifier = ">=2.7,<4" },
+    { name = "types-python-dateutil", specifier = ">2,<3" },
+    { name = "types-pyyaml", specifier = ">6,<7" },
 ]
 
 [[package]]
@@ -1468,7 +1528,7 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "pyinfra", git = "https://github.com/maisim/pyinfra?branch=feature%2Fchain-connector" }]
+requires-dist = [{ name = "pyinfra", editable = "../pyinfra" }]
 
 [package.metadata.requires-dev]
 dev = [

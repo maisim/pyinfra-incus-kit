@@ -36,6 +36,14 @@ default:
     - export UV_CACHE_DIR=.uv-cache
     - export UV_LINK_MODE=copy
     - export PREK_HOME=.prek-cache
+    # A runner has no sibling checkout, so the path sources in pyproject.toml resolve to nothing
+    # there: every dependency comes from a registry. pyinfra included - no release carries the
+    # chain hooks this connector is written against, so its line is published from the mirror of
+    # the fork, and the job token has to be allowed on that project.
+    - export UV_NO_SOURCES=1
+    - export UV_INDEX="gitlab-pyinfra=https://gitlab.ogesta.fr/api/v4/projects/pyinfra-dev%2Fpyinfra/packages/pypi/simple"
+    - export UV_INDEX_GITLAB_PYINFRA_USERNAME=gitlab-ci-token
+    - export UV_INDEX_GITLAB_PYINFRA_PASSWORD="${CI_JOB_TOKEN}"
     # The slim image carries no git. prek needs it to fetch the hook repositories, and
     # uv-dynamic-versioning to read the tags the version is derived from - which is the build
     # job's whole point. Installing it once here beats repeating the line in every job that
