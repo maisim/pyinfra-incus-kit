@@ -4,18 +4,18 @@
 
 [pyinfra.plugins."incus-connector"]
 name = "incus"
-path = "src/pyinfra_incus/connectors/incus.py"
+path = "src/pyinfra_incus_kit/connectors/incus.py"
 type = "connector"
 tags = ["containers"]
 
 [pyinfra.plugins."incus-ops"]
 name = "incus"
-path = "src/pyinfra_incus/operations.py"
+path = "src/pyinfra_incus_kit/operations.py"
 type = "operation"
 tags = ["containers"]
 
 [pyinfra.plugins."incus-facts"]
 name = "incus"
-path = "src/pyinfra_incus/facts.py"
+path = "src/pyinfra_incus_kit/facts.py"
 type = "fact"
 tags = ["containers"]

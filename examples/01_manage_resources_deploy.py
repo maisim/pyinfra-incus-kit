@@ -1,6 +1,6 @@
 from pyinfra import host
 
-from pyinfra_incus import operations
+from pyinfra_incus_kit import operations
 
 # Fetch configuration from inventory data (see 01_manage_resources_inventory.py)
 # Fallback strings are provided just in case, but best practice is to define them in inventory.

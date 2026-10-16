@@ -1,4 +1,4 @@
-from pyinfra_incus import operations
+from pyinfra_incus_kit import operations
 
 # 1. Ensure storage pool exists
 operations.storage_pool(

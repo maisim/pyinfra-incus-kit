@@ -1506,7 +1506,7 @@ test = [
 ]
 
 [[package]]
-name = "pyinfra-incus"
+name = "pyinfra-incus-kit"
 source = { editable = "." }
 dependencies = [
     { name = "pyinfra" },

@@ -7,7 +7,7 @@ from unittest.mock import patch
 import pytest
 from pyinfra.api.arguments import all_global_arguments
 
-from pyinfra_incus import operations
+from pyinfra_incus_kit import operations
 
 from .util import FakeHost, FakeState, parse_value
 
@@ -122,7 +122,7 @@ def test_operation_generation(op_name, filename, data_file):
                 module = importlib.import_module(module_name)
                 op_func = getattr(module, func_name)
             else:
-                module = importlib.import_module("pyinfra_incus.operations")
+                module = importlib.import_module("pyinfra_incus_kit.operations")
                 op_func = getattr(module, op_name)
         except (ImportError, AttributeError):
             pytest.fail(f"Could not import operation {op_name}")

@@ -3,7 +3,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from pyinfra_incus._remote import qualify, remote_arg, resolve_remote
+from pyinfra_incus_kit._remote import qualify, remote_arg, resolve_remote
 
 
 @pytest.mark.parametrize(

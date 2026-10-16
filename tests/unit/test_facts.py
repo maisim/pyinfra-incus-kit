@@ -4,7 +4,7 @@ import os
 
 import pytest
 
-from pyinfra_incus import facts as facts_module
+from pyinfra_incus_kit import facts as facts_module
 
 from .util import FakeHost, FakeState, parse_value
 
@@ -35,7 +35,7 @@ def test_fact_lifecycle(fact_name, filename, data_file):
         data = json.load(f)
 
     # Import factory
-    module = importlib.import_module("pyinfra_incus.facts")
+    module = importlib.import_module("pyinfra_incus_kit.facts")
     fact_cls = getattr(module, fact_name)
     fact = fact_cls()
 
@@ -75,7 +75,7 @@ def host_reading(value, calls=None):
 # The preconditions say whether the project or pool a fact lists is there. A missing one makes
 # pyinfra answer the fact's empty default instead of running a command that would fail, which is
 # what lets change detection run before the operation that creates it. See the note in
-# `pyinfra_incus.facts`.
+# `pyinfra_incus_kit.facts`.
 
 
 @pytest.mark.parametrize("fact_name", ["IncusInstances", "IncusProfiles"])

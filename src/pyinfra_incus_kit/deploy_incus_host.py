@@ -8,7 +8,7 @@ from pyinfra.api.exceptions import DeployError
 from pyinfra.facts.server import OsRelease
 from pyinfra.operations import apt, server, systemd
 
-from pyinfra_incus import operations as incus_ops
+from pyinfra_incus_kit import operations as incus_ops
 
 DEFAULT = {
     "incus_config": {
