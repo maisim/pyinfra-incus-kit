@@ -1,7 +1,7 @@
 [project]
-name = "pyinfra-incus"
+name = "pyinfra-incus-kit"
 dynamic = ["version"]
-description = "pyinfra-incus is a pyinfra deploy to install and configure incus"
+description = "pyinfra-incus-kit is a pyinfra deploy to install and configure incus"
 authors = [
     { name = "Simon Maillard", email = "simon@ogesta.fr" }
 ]
@@ -26,8 +26,8 @@ classifiers = [
 ]
 
 [project.entry-points."pyinfra.connectors"]
-incus = "pyinfra_incus.connectors.incus:IncusConnector"
-lxc = "pyinfra_incus.connectors.incus:LXCConnector"
+incus = "pyinfra_incus_kit.connectors.incus:IncusConnector"
+lxc = "pyinfra_incus_kit.connectors.incus:LXCConnector"
 
 # The chain hooks this connector type-checks and runs against (get_runtime_id,
 # wrap_exec_command) are not in any release yet, and neither is the fact-precondition API the
@@ -59,10 +59,10 @@ source = "uv-dynamic-versioning"
 metadata = false
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/pyinfra_incus"]
+packages = ["src/pyinfra_incus_kit"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src/pyinfra_incus", "README.md", "pyproject.toml"]
+include = ["src/pyinfra_incus_kit", "README.md", "pyproject.toml"]
 
 
 [tool.coverage.run]

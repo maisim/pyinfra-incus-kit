@@ -1,7 +1,7 @@
 from pyinfra import host
 from pyinfra.operations import apt, mysql, server
 
-from pyinfra_incus import operations as incus_ops
+from pyinfra_incus_kit import operations as incus_ops
 
 # 1. Infrastructure Provisioning (runs on Incus Host)
 if host.data.get("is_incus_host"):

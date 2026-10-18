@@ -1,8 +1,8 @@
-# pyinfra-incus
+# pyinfra-incus-kit
 
 > **⚠️ ALPHA RELEASE**: This project is currently in the **Alpha** stage. The API, operation arguments, and features are subject to change at any time without backward compatibility. Do not use in production environments.
 
-**pyinfra-incus** provides connectors, operations, and facts to manage **Linux Containers (Incus / LXC)** using [pyinfra](https://pyinfra.com/).
+**pyinfra-incus-kit** provides connectors, operations, and facts to manage **Linux Containers (Incus / LXC)** using [pyinfra](https://pyinfra.com/).
 
 It also includes a deploy script to **install and configure the Incus server** itself on Debian-based hosts.
 
@@ -24,9 +24,9 @@ It also includes a deploy script to **install and configure the Incus server** i
 ## Installation
 
 ```bash
-pip install pyinfra-incus
+pip install pyinfra-incus-kit
 # or
-uv add pyinfra-incus
+uv add pyinfra-incus-kit
 ```
 
 ## Usage
@@ -96,7 +96,7 @@ inventory, so a chain layer cannot be redirected at a second server by host data
 You can define your infrastructure (Networks, Profiles, Containers) using Python operations.
 
 ```python
-from pyinfra_incus import operations
+from pyinfra_incus_kit import operations
 
 # Create a network
 operations.network(
@@ -157,7 +157,7 @@ To install the Incus server on a host (Debian only supported currently):
 
 ```python
 from pyinfra import host
-from pyinfra_incus.deploy_incus_host import deploy_incus
+from pyinfra_incus_kit.deploy_incus_host import deploy_incus
 
 # This will install Incus, configure users, limits, and basic sysctl
 deploy_incus()
