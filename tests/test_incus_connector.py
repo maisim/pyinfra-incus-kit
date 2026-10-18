@@ -172,6 +172,45 @@ class TestIncusConnector(unittest.TestCase):
         self.assertEqual(str(context.exception), "boom")
 
     @patch("pyinfra_incus_kit.connectors.incus.LocalConnector")
+    def test_put_file_streams_an_io_object_instead_of_buffering_it(self, mock_local):
+        """The payload never has to fit in memory: the copy reads in bounded chunks."""
+        connector = IncusConnector(self.state, make_host(incus_name="mycontainer"))
+        mock_local.return_value.run_shell_command.return_value = (True, MagicMock())
+
+        class RecordingIO(BytesIO):
+            def __init__(self, data):
+                super().__init__(data)
+                self.read_sizes = []
+
+            def read(self, size=-1):
+                self.read_sizes.append(size)
+                return super().read(size)
+
+        payload = RecordingIO(b"x" * (256 * 1024))
+        self.assertTrue(connector.put_file(payload, "/dest/file"))
+
+        # An unbounded read(), size -1, is what used to hold the whole payload in memory.
+        self.assertTrue(payload.read_sizes)
+        self.assertNotIn(-1, payload.read_sizes)
+
+    @patch("pyinfra_incus_kit.connectors.incus.LocalConnector")
+    def test_put_file_pushes_a_path_without_staging_a_copy(self, mock_local):
+        connector = IncusConnector(self.state, make_host(incus_name="mycontainer"))
+        mock_local.return_value.run_shell_command.return_value = (True, MagicMock())
+        source = make_temp_filename()
+        with open(source, "wb") as source_f:
+            source_f.write(b"content")
+
+        self.assertTrue(connector.put_file(source, "/dest/file"))
+
+        command = mock_local.return_value.run_shell_command.call_args[0][0]
+        # The file is pushed from where it already is: nothing was staged, nothing was copied.
+        self.assertEqual(command.bits[-2].obj, source)
+        self.assertTrue(os.path.exists(source))
+
+        os.remove(source)
+
+    @patch("pyinfra_incus_kit.connectors.incus.LocalConnector")
     def test_get_file_writes_the_pulled_file(self, mock_local):
         connector = IncusConnector(self.state, make_host(incus_name="mycontainer"))
         destination = make_temp_filename()

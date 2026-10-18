@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import shlex
+import shutil
 from tempfile import mkstemp
 from typing import TYPE_CHECKING
 
@@ -228,37 +229,66 @@ class IncusConnector(BaseConnector):
         Upload a file/IO object to the target instance using ``incus file push``.
         """
 
-        fd, temp_filename = mkstemp()
+        remote_path = f"{self._get_instance_name()}/{remote_filename}"
 
-        try:
-            with get_file_io(filename_or_io) as file_io:
-                with open(temp_filename, "wb") as temp_f:
-                    data = file_io.read()
-
-                    if isinstance(data, str):
-                        data = data.encode()
-
-                    temp_f.write(data)
-
-            remote_path = f"{self._get_instance_name()}/{remote_filename}"
-
-            incus_command = StringCommand(
-                self.cmd,
-                "file",
-                "push",
-                *self._get_project_args(),
-                QuoteString(temp_filename),
-                QuoteString(remote_path),
+        # A path is a file on disk already: hand it to `incus file push` as it is. Staging a copy
+        # would read the whole payload through this process - fatal for a database archive, whose
+        # size has nothing to do with the memory a runner has.
+        if isinstance(filename_or_io, str):
+            return self._push_path(
+                filename_or_io,
+                remote_path,
+                remote_filename=remote_filename,
+                print_output=print_output,
+                print_input=print_input,
             )
 
-            status, output = self.local.run_shell_command(
-                incus_command,
+        fd, temp_filename = mkstemp()
+        try:
+            # copyfileobj streams in bounded chunks where `read()` would hold the whole file.
+            with (
+                get_file_io(filename_or_io) as file_io,
+                open(temp_filename, "wb") as temp_f,
+            ):
+                shutil.copyfileobj(file_io, temp_f)
+
+            return self._push_path(
+                temp_filename,
+                remote_path,
+                remote_filename=remote_filename,
                 print_output=print_output,
                 print_input=print_input,
             )
         finally:
             os.close(fd)
             os.remove(temp_filename)
+
+    def _push_path(
+        self,
+        local_path: str,
+        remote_path: str,
+        *,
+        remote_filename: str,
+        print_output: bool,
+        print_input: bool,
+    ) -> bool:
+        """
+        Run ``incus file push`` for one already-materialised local path.
+        """
+        incus_command = StringCommand(
+            self.cmd,
+            "file",
+            "push",
+            *self._get_project_args(),
+            QuoteString(local_path),
+            QuoteString(remote_path),
+        )
+
+        status, output = self.local.run_shell_command(
+            incus_command,
+            print_output=print_output,
+            print_input=print_input,
+        )
 
         if not status:
             raise IOError(output.stderr)
@@ -286,7 +316,6 @@ class IncusConnector(BaseConnector):
         """
 
         fd, temp_filename = mkstemp()
-        data = b""
 
         try:
             remote_path = f"{self._get_instance_name()}/{remote_filename}"
@@ -306,20 +335,20 @@ class IncusConnector(BaseConnector):
                 print_input=print_input,
             )
 
-            # Read the pulled file while it is still there, but write the destination only once
-            # the pull is known to have succeeded: a failed pull must not truncate it.
-            if status:
-                with open(temp_filename, "rb") as temp_f:
-                    data = temp_f.read()
+            if not status:
+                raise IOError(output.stderr)
+
+            # Write the destination only once the pull is known to have succeeded: a failed pull
+            # must not truncate it. copyfileobj streams in bounded chunks, where reading the
+            # pulled file back whole would hold it in memory - fatal for a database archive.
+            with (
+                open(temp_filename, "rb") as temp_f,
+                get_file_io(filename_or_io, "wb") as file_io,
+            ):
+                shutil.copyfileobj(temp_f, file_io)
         finally:
             os.close(fd)
             os.remove(temp_filename)
-
-        if not status:
-            raise IOError(output.stderr)
-
-        with get_file_io(filename_or_io, "wb") as file_io:
-            file_io.write(data)
 
         if print_output:
             echo(
