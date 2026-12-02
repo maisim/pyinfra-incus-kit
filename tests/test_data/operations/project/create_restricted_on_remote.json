@@ -1,6 +1,6 @@
 {
   "kwargs": {
-    "project": "acme",
+    "project": "tenant",
     "config": {
       "restricted": "true",
       "restricted.containers.nesting": "allow"
@@ -11,6 +11,6 @@
     "IncusProjects": {}
   },
   "commands": [
-    "incus project create my-remote:acme --config restricted=true --config restricted.containers.nesting=allow"
+    "incus project create my-remote:tenant --config restricted=true --config restricted.containers.nesting=allow"
   ]
 }

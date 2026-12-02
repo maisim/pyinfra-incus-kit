@@ -1,10 +1,10 @@
 # Build and publish pyinfra-incus-kit to PyPI.
 #
 # PyPI is only published from a GitHub Release, never from a tag push: the release is the explicit
-# gate. A manual workflow dispatch publishes to TestPyPI instead, so the trusted-publisher setup
-# can be validated without claiming the PyPI name.
+# gate. A manual workflow dispatch only builds and tests, so the GitHub setup can be validated
+# without publishing anything.
 #
-# Trusted Publishing is the only credential: the jobs request a short-lived OIDC token, and PyPI
+# Trusted Publishing is the only credential: the job requests a short-lived OIDC token, and PyPI
 # maps it to the pending publisher configured for this repository, workflow and environment.
 # No PyPI token is stored in GitLab or GitHub.
 
@@ -52,26 +52,6 @@ jobs:
         with:
           name: release-dists
           path: dist/
-
-  publish-testpypi:
-    if: github.event_name == 'workflow_dispatch'
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      id-token: write
-    environment:
-      name: testpypi
-      url: https://test.pypi.org/p/pyinfra-incus-kit
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: release-dists
-          path: dist/
-
-      - uses: pypa/gh-action-pypi-publish@release/v1
-        with:
-          repository-url: https://test.pypi.org/legacy/
-          packages-dir: dist/
 
   publish-pypi:
     if: github.event_name == 'release'

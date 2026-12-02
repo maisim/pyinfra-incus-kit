@@ -1,21 +1,21 @@
 {
   "kwargs": {
     "certificate": "-----BEGIN CERTIFICATE-----\nQUJD\n-----END CERTIFICATE-----",
-    "certificate_name": "acme-ci",
+    "certificate_name": "tenant-ci",
     "projects": [
-      "acme"
+      "tenant"
     ],
     "remote": "my-remote"
   },
   "facts": {
     "IncusCertificates": [
       {
-        "name": "acme-ci",
+        "name": "tenant-ci",
         "fingerprint": "aa11",
         "certificate": "QUJD",
         "restricted": true,
         "projects": [
-          "acme"
+          "tenant"
         ]
       }
     ]

@@ -185,10 +185,10 @@ def test_a_trusted_certificate_is_left_alone():
     host = FakeHost()
     host.get_fact.side_effect = lambda *args, **kwargs: [
         {
-            "name": "acme-ci",
+            "name": "tenant-ci",
             "fingerprint": "abc",
             "restricted": True,
-            "projects": ["acme"],
+            "projects": ["tenant"],
             "certificate": certificate,
         }
     ]
@@ -198,8 +198,8 @@ def test_a_trusted_certificate_is_left_alone():
             str(command)
             for command in operations.config_trust.__wrapped__(
                 certificate=certificate,
-                certificate_name="acme-ci",
-                projects=("acme",),
+                certificate_name="tenant-ci",
+                projects=("tenant",),
             )
         ]
 
@@ -215,8 +215,8 @@ def test_a_certificate_reaches_the_shell_as_one_argument():
     with patch.object(operations, "host", host):
         commands = [
             str(command)
-            for command in operations.config_trust.__wrapped__(certificate=certificate, certificate_name="acme-ci")
+            for command in operations.config_trust.__wrapped__(certificate=certificate, certificate_name="tenant-ci")
         ]
 
     assert commands[0].startswith("printf %s '-----BEGIN CERTIFICATE-----\n")
-    assert commands[0].endswith("--name acme-ci --restricted")
+    assert commands[0].endswith("--name tenant-ci --restricted")
