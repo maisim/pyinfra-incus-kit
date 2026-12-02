@@ -19,8 +19,16 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  # Mirror pyinfra's supported range: it declares >=3.10,<4.0 and tests 3.10 through 3.14.
+  test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+    env:
+      UV_NO_SOURCES: "1"
+      UV_PYTHON: ${{ matrix.python-version }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,18 +39,35 @@ jobs:
         with:
           enable-cache: true
 
+      - name: Install Python ${{ matrix.python-version }}
+        run: uv python install ${{ matrix.python-version }}
+
       # Prove the public dependency graph before shipping it: no sibling checkout, no private
       # index, just what a PyPI consumer resolves.
       - name: Test against public PyPI
-        env:
-          UV_NO_SOURCES: "1"
         run: |
           uv sync --group dev
           uv run pytest -q
 
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      UV_NO_SOURCES: "1"
+      UV_PYTHON: "3.14"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install Python 3.14
+        run: uv python install 3.14
+
       - name: Build distributions
-        env:
-          UV_NO_SOURCES: "1"
         run: uv build
 
       - name: Check distributions

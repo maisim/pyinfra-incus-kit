@@ -1,10 +1,10 @@
 """
 Addressing another Incus server than the local one.
 
-The incus CLI picks its server from the ``<remote>:`` prefix on the object it is given, then from
-``INCUS_REMOTE``, then from the client's configured default remote. Facts and operations here emit
-the prefix, so a deploy file can drive a remote daemon from a machine that holds nothing but the
-client — no daemon, no SSH.
+The incus CLI picks its server from the ``<remote>:`` prefix on the object it is given,
+then from ``INCUS_REMOTE``, then from the client's configured default remote. Facts and
+operations here emit the prefix, so a deploy file can drive a remote daemon from a machine
+that holds nothing but the client — no daemon, no SSH.
 """
 
 from __future__ import annotations

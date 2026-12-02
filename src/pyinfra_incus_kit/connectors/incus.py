@@ -136,8 +136,8 @@ class IncusConnector(BaseConnector):
 
     def _get_instance_name(self) -> str:
         """
-        The instance as the incus CLI expects it: ``<remote>:<name>`` when the remote was given as
-        connector data rather than as part of the name.
+        The instance as the incus CLI expects it: ``<remote>:<name>`` when the remote was
+        given as connector data rather than as part of the name.
 
         Only the connector's own data is consulted. Host data and ``INCUS_REMOTE`` are deliberately
         ignored here: as a chain layer this connector already runs against the server it is meant
@@ -228,7 +228,6 @@ class IncusConnector(BaseConnector):
         """
         Upload a file/IO object to the target instance using ``incus file push``.
         """
-
         remote_path = f"{self._get_instance_name()}/{remote_filename}"
 
         # A path is a file on disk already: hand it to `incus file push` as it is. Staging a copy
@@ -314,7 +313,6 @@ class IncusConnector(BaseConnector):
         """
         Download a file from the target instance using ``incus file pull``.
         """
-
         fd, temp_filename = mkstemp()
 
         try:

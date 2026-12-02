@@ -17,7 +17,7 @@ dependencies = [
     "typing_extensions>=4.6",
 ]
 readme = "README.md"
-requires-python = ">= 3.10"
+requires-python = ">=3.10,<4.0"
 license = { text = "MIT" }
 
 keywords = ["pyinfra", "incus", "lxc", "infrastructure"]
@@ -30,6 +30,8 @@ classifiers = [
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
 ]
 
 [project.urls]
@@ -96,7 +98,8 @@ select = ["E", "F", "W", "I", "N"]
 dev = [
     "coverage>=7.16.2",
     "detect-secrets>=1.4.0",
-    "docformatter==1.7.5",  # 1.7.8 corrupted the fixtures in a sibling project
+    # 1.7.8 rather than 1.7.5: 1.7.5 pulls untokenize, whose sdist does not build on Python 3.14.
+    "docformatter==1.7.8",
     "mypy>=2.3.1",
     "prek>=0.5.4",
     "pytest>=9.1.1",
