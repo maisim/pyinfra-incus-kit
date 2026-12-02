@@ -2,15 +2,16 @@
 #
 # Stages:
 #   * lint    -- prek (ruff, mypy, docformatter, detect-secrets, ...)
-#   * test    -- pytest under uv
+#   * test    -- pytest under uv, against the fork and against the public PyPI graph
 #   * build   -- produce sdist + wheel into dist/
+#   * smoke   -- install the built wheel with public pyinfra and check its entry points
 #   * publish -- upload to the project's PyPI registry
 #                (the version is derived from the git tags by uv-dynamic-versioning:
 #                a tagged commit publishes the tag's version, any other commit
 #                publishes a .postN.dev0 version, N being the distance to that tag)
 #
 # Consumers install the published wheel from:
-#   https://gitlab.ogesta.fr/api/v4/projects/${CI_PROJECT_ID}/packages/pypi/simple
+#   ${CI_SERVER_URL}/api/v4/projects/${CI_PROJECT_ID}/packages/pypi/simple
 #
 # A CI_JOB_TOKEN is sufficient to publish into the *current* project's
 # package registry.
@@ -19,6 +20,7 @@ stages:
   - lint
   - test
   - build
+  - smoke
   - publish
 
 default:
@@ -37,11 +39,12 @@ default:
     - export UV_LINK_MODE=copy
     - export PREK_HOME=.prek-cache
     # A runner has no sibling checkout, so the path sources in pyproject.toml resolve to nothing
-    # there: every dependency comes from a registry. pyinfra included - no release carries the
-    # chain hooks this connector is written against, so its line is published from the mirror of
-    # the fork, and the job token has to be allowed on that project.
+    # there: every dependency comes from a registry. pyinfra included - no public release carries
+    # the chain hooks this connector is written against, so its line is published from the mirror
+    # of the fork, and the job token has to be allowed on that project. The `public-deps` job
+    # deliberately drops this index to test the graph a PyPI consumer gets.
     - export UV_NO_SOURCES=1
-    - export UV_INDEX="gitlab-pyinfra=https://gitlab.ogesta.fr/api/v4/projects/pyinfra-dev%2Fpyinfra/packages/pypi/simple"
+    - export UV_INDEX="gitlab-pyinfra=${CI_SERVER_URL}/api/v4/projects/pyinfra-dev%2Fpyinfra/packages/pypi/simple"
     - export UV_INDEX_GITLAB_PYINFRA_USERNAME=gitlab-ci-token
     - export UV_INDEX_GITLAB_PYINFRA_PASSWORD="${CI_JOB_TOKEN}"
     # The slim image carries no git. prek needs it to fetch the hook repositories, and
@@ -62,6 +65,17 @@ test:
     - uv sync --group dev
     - uv run pytest -q
 
+# The graph a public consumer gets: no sibling checkout, no private index. If this job stops
+# passing, the package cannot be published to PyPI even though the fork-based test is green.
+public-deps:
+  stage: test
+  variables:
+    UV_NO_SOURCES: "1"
+  script:
+    - unset UV_INDEX UV_INDEX_GITLAB_PYINFRA_USERNAME UV_INDEX_GITLAB_PYINFRA_PASSWORD
+    - uv sync --group dev
+    - uv run pytest -q
+
 build:
   stage: build
   variables:
@@ -76,11 +90,29 @@ build:
       - dist/
     expire_in: 1 week
 
+# Install the wheel the way an anonymous PyPI consumer would: no fork, no private index. The
+# entry points are the contract pyinfra loads, so check both of them, not just the import.
+smoke:
+  stage: smoke
+  needs:
+    - job: build
+      artifacts: true
+  variables:
+    UV_NO_SOURCES: "1"
+  script:
+    - unset UV_INDEX UV_INDEX_GITLAB_PYINFRA_USERNAME UV_INDEX_GITLAB_PYINFRA_PASSWORD
+    - WHEEL=$(ls dist/pyinfra_incus_kit-*.whl)
+    - uv venv --python 3.12 smoke-venv
+    - uv pip install --python smoke-venv/bin/python --index-strategy first-index "$WHEEL"
+    - uv pip check --python smoke-venv/bin/python
+    - smoke-venv/bin/python -c "import importlib.metadata as m, pyinfra_incus_kit; names = {e.name for e in m.entry_points(group='pyinfra.connectors')}; assert {'incus', 'lxc'} <= names, names; print('connectors:', sorted(names))"
+
 publish:
   stage: publish
   needs:
     - job: build
       artifacts: true
+    - job: smoke
   rules:
     - if: "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH"
     - if: "$CI_COMMIT_TAG"

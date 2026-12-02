@@ -7,42 +7,51 @@ authors = [
 ]
 dependencies = [
     # The connector API comes with no compatibility guarantees across major versions, so it is
-    # bounded like pyinfra-docker does. The floor will have to become the release that ships
-    # the chain hooks (get_runtime_id, wrap_exec_command) this connector relies on.
-    "pyinfra>=3.10,<4.0",
+    # bounded like pyinfra-docker does. 3.11.0 is the first release where check_preconditions
+    # receives the fact's own arguments (#1988), which the facts below rely on. The chain hooks
+    # (get_runtime_id, wrap_exec_command) still have no public release: chaining over
+    # @ssh/.../@incus/... needs the interim fork wheel documented in the README until
+    # pyinfra-dev/pyinfra#1780 ships.
+    "pyinfra>=3.11,<4.0",
+    # Imported directly for TypedDict/Unpack/override on the Python 3.10 floor.
+    "typing_extensions>=4.6",
 ]
 readme = "README.md"
 requires-python = ">= 3.10"
+license = { text = "MIT" }
 
 keywords = ["pyinfra", "incus", "lxc", "infrastructure"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
     "Intended Audience :: System Administrators",
+    "License :: OSI Approved :: MIT License",
     "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
 ]
 
+[project.urls]
+Homepage = "https://github.com/maisim/pyinfra-incus-kit"
+Repository = "https://github.com/maisim/pyinfra-incus-kit"
+Issues = "https://github.com/maisim/pyinfra-incus-kit/issues"
+Changelog = "https://github.com/maisim/pyinfra-incus-kit/releases"
+
 [project.entry-points."pyinfra.connectors"]
 incus = "pyinfra_incus_kit.connectors.incus:IncusConnector"
 lxc = "pyinfra_incus_kit.connectors.incus:LXCConnector"
 
-# The chain hooks this connector type-checks and runs against (get_runtime_id,
-# wrap_exec_command) are not in any release yet, and neither is the fact-precondition API the
-# facts below use - `check_preconditions` receiving the fact's own arguments, in review as
-# pyinfra-dev/pyinfra#1988. pyinfra therefore comes from `3.x` plus our commits on their way
-# upstream.
-#
-# Read from the local checkout, whose tags give it a real version (`3.10.0.postN`), because this
-# project's own `>=3.10` floor has to hold for the packages that depend on it as a path - and so
-# does theirs. A git source would not do: it resolves to `0.0.0.postN.dev0+<sha>`, which uv accepts
-# for the depending project's requirement but not for the same requirement coming from a sibling
-# package, and uv refuses two different URLs for one package anyway. CI has no sibling checkout, so
-# it resolves this line from the registry instead - see `.gitlab-ci.yml`, and the tag published
-# from the mirror of the fork. Remove this section once these ship: the `>=3.10` floor in
-# [project.dependencies] then becomes whatever release brought them.
+# The chain hooks this connector implements (get_runtime_id, wrap_exec_command) have no public
+# release yet: pyinfra-dev/pyinfra#1780 is still open. The local checkout carries them, and its
+# tags give it a real version (`3.11.2.post1`) that satisfies this project's `>=3.11` floor and
+# the same requirement coming from a sibling package. A git source would not do: it resolves to
+# `0.0.0.postN.dev0+<sha>`, which uv accepts for a project's own requirement but not for a
+# sibling's, and uv refuses two different URLs for one package anyway. CI has no sibling
+# checkout, so it resolves pyinfra from the registry instead - see `.gitlab-ci.yml`, and the tag
+# published from the mirror of the fork. Public consumers get chaining from the interim fork
+# wheel released on GitHub; see the README. Remove this section once #1780 ships: the floor then
+# becomes whatever release brought the hooks.
 [tool.uv.sources]
 pyinfra = { path = "../pyinfra", editable = true }
 
@@ -62,7 +71,7 @@ metadata = false
 packages = ["src/pyinfra_incus_kit"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src/pyinfra_incus_kit", "README.md", "pyproject.toml"]
+include = ["src/pyinfra_incus_kit", "README.md", "LICENSE", "pyproject.toml"]
 
 
 [tool.coverage.run]
@@ -87,7 +96,7 @@ select = ["E", "F", "W", "I", "N"]
 dev = [
     "coverage>=7.16.2",
     "detect-secrets>=1.4.0",
-    "docformatter==1.7.5",  # 1.7.8 corrupted the fixtures in odoo-foundry
+    "docformatter==1.7.5",  # 1.7.8 corrupted the fixtures in a sibling project
     "mypy>=2.3.1",
     "prek>=0.5.4",
     "pytest>=9.1.1",

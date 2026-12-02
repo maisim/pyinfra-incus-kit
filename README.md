@@ -2,6 +2,10 @@
 
 > **⚠️ ALPHA RELEASE**: This project is currently in the **Alpha** stage. The API, operation arguments, and features are subject to change at any time without backward compatibility. Do not use in production environments.
 
+> **Packaging status**: this repository is the source of truth and is public, but the package is
+> not on PyPI yet. The installation commands below apply to the first release; until then, install
+> from a checkout.
+
 **pyinfra-incus-kit** provides connectors, operations, and facts to manage **Linux Containers (Incus / LXC)** using [pyinfra](https://pyinfra.com/).
 
 It also includes a deploy script to **install and configure the Incus server** itself on Debian-based hosts.
@@ -76,6 +80,18 @@ An `~/.ssh/config` entry for the host works too, and keeps the command short:
 ```bash
 pyinfra @ssh/myserver/@incus/my-container exec -- hostname
 ```
+
+> **Before pyinfra releases the chain connector**: upstream pyinfra has no `@chain` yet
+> ([pyinfra-dev/pyinfra#1780](https://github.com/pyinfra-dev/pyinfra/pull/1780)). Until it does,
+> install the fork wheel before this project:
+>
+> ```bash
+> pip install https://github.com/maisim/pyinfra/releases/download/v3.11.2.post1/pyinfra-3.11.2.post1-py3-none-any.whl
+> ```
+>
+> The wheel carries the same distribution name as pyinfra, so it replaces the upstream package.
+> Remove it and install upstream pyinfra normally once #1780 ships. `uv` users can add the same
+> URL as the `pyinfra` source in their project.
 
 #### A remote daemon without SSH
 
@@ -194,3 +210,13 @@ uv run pytest
 # Run type checking
 uv run mypy src/
 ```
+
+## Links
+
+- [Repository](https://github.com/maisim/pyinfra-incus-kit)
+- [Issues](https://github.com/maisim/pyinfra-incus-kit/issues)
+- [PyPI](https://pypi.org/project/pyinfra-incus-kit/) (pending)
+
+## License
+
+MIT. See [LICENSE](LICENSE).

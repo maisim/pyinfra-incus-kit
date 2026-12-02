@@ -1437,14 +1437,14 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "cyclopts", specifier = ">=4,<5" },
+    { name = "cyclopts", specifier = ">=4,<6" },
     { name = "distro", specifier = ">=1.6,<2" },
     { name = "gevent", specifier = ">=1.5" },
     { name = "jinja2", specifier = ">3,<4" },
     { name = "packaging", specifier = ">=16.1" },
     { name = "paramiko", specifier = ">=3.2,<6" },
     { name = "pydantic", specifier = ">=2.11,<3" },
-    { name = "python-dateutil", specifier = ">2,<3" },
+    { name = "python-dateutil", specifier = ">2,<4" },
     { name = "rich", specifier = ">=13.7.1" },
     { name = "typeguard", specifier = ">=4,<5" },
     { name = "types-paramiko", specifier = ">=2.7,<6" },
@@ -1459,16 +1459,16 @@ dev = [
     { name = "ipdbplugin" },
     { name = "ipython" },
     { name = "mkdocstrings", extras = ["python"], specifier = ">=0.26.1" },
-    { name = "mypy", specifier = "==1.17.1" },
+    { name = "mypy", specifier = "==2.4.1" },
     { name = "pyinfra-testing", specifier = ">=0.2.1" },
-    { name = "pytest", specifier = ">=8.3.5,<9" },
+    { name = "pytest", specifier = ">=8.3.5,<10" },
     { name = "pytest-cov", specifier = ">=7.0.0,<8" },
     { name = "pytest-testinfra", specifier = ">=10.2.2,<11" },
     { name = "pyyaml", specifier = ">=6.0.2,<7" },
     { name = "requests", specifier = ">=2.34.2" },
-    { name = "ruff", specifier = "==0.14.0" },
+    { name = "ruff", specifier = "==0.17.5" },
     { name = "types-cryptography", specifier = ">=3.3.23.2,<4" },
-    { name = "types-paramiko", specifier = ">=2.7,<4" },
+    { name = "types-paramiko", specifier = ">=2.7,<6" },
     { name = "types-python-dateutil", specifier = ">2,<3" },
     { name = "types-pyyaml", specifier = ">6,<7" },
     { name = "typos", specifier = ">=1.36.2" },
@@ -1481,15 +1481,15 @@ docs = [
 test = [
     { name = "coverage", specifier = ">=7.7.1,<8" },
     { name = "freezegun", specifier = ">=1.5.5" },
-    { name = "mypy", specifier = "==1.17.1" },
+    { name = "mypy", specifier = "==2.4.1" },
     { name = "pyinfra-testing", specifier = ">=0.2.1" },
-    { name = "pytest", specifier = ">=8.3.5,<9" },
+    { name = "pytest", specifier = ">=8.3.5,<10" },
     { name = "pytest-cov", specifier = ">=7.0.0,<8" },
     { name = "pytest-testinfra", specifier = ">=10.2.2,<11" },
     { name = "pyyaml", specifier = ">=6.0.2,<7" },
-    { name = "ruff", specifier = "==0.14.0" },
+    { name = "ruff", specifier = "==0.17.5" },
     { name = "types-cryptography", specifier = ">=3.3.23.2,<4" },
-    { name = "types-paramiko", specifier = ">=2.7,<4" },
+    { name = "types-paramiko", specifier = ">=2.7,<6" },
     { name = "types-python-dateutil", specifier = ">2,<3" },
     { name = "types-pyyaml", specifier = ">6,<7" },
 ]
@@ -1499,6 +1499,7 @@ name = "pyinfra-incus-kit"
 source = { editable = "." }
 dependencies = [
     { name = "pyinfra" },
+    { name = "typing-extensions" },
 ]
 
 [package.dev-dependencies]
@@ -1517,7 +1518,10 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "pyinfra", editable = "../pyinfra" }]
+requires-dist = [
+    { name = "pyinfra", editable = "../pyinfra" },
+    { name = "typing-extensions", specifier = ">=4.6" },
+]
 
 [package.metadata.requires-dev]
 dev = [

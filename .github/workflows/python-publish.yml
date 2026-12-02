@@ -1,0 +1,93 @@
+# Build and publish pyinfra-incus-kit to PyPI.
+#
+# PyPI is only published from a GitHub Release, never from a tag push: the release is the explicit
+# gate. A manual workflow dispatch publishes to TestPyPI instead, so the trusted-publisher setup
+# can be validated without claiming the PyPI name.
+#
+# Trusted Publishing is the only credential: the jobs request a short-lived OIDC token, and PyPI
+# maps it to the pending publisher configured for this repository, workflow and environment.
+# No PyPI token is stored in GitLab or GitHub.
+
+name: Publish Python package
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # uv-dynamic-versioning derives the version from the git tags; a shallow clone has none.
+          fetch-depth: 0
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      # Prove the public dependency graph before shipping it: no sibling checkout, no private
+      # index, just what a PyPI consumer resolves.
+      - name: Test against public PyPI
+        env:
+          UV_NO_SOURCES: "1"
+        run: |
+          uv sync --group dev
+          uv run pytest -q
+
+      - name: Build distributions
+        env:
+          UV_NO_SOURCES: "1"
+        run: uv build
+
+      - name: Check distributions
+        run: uvx twine check dist/*
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-dists
+          path: dist/
+
+  publish-testpypi:
+    if: github.event_name == 'workflow_dispatch'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/p/pyinfra-incus-kit
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-dists
+          path: dist/
+
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          packages-dir: dist/
+
+  publish-pypi:
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    environment:
+      name: pypi
+      url: https://pypi.org/p/pyinfra-incus-kit
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-dists
+          path: dist/
+
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/
