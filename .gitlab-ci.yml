@@ -59,9 +59,16 @@ lint:
     - uv sync --group dev
     - uv run prek run --all-files
 
+# pyinfra declares >=3.10,<4.0 and tests 3.10 through 3.14; test the same range here, with the
+# image's 3.14 as the primary. `uv python install` provides the older interpreters.
 test:
   stage: test
+  parallel:
+    matrix:
+      - PYTHON_VERSION: ["3.10", "3.11", "3.12", "3.13", "3.14"]
   script:
+    - uv python install "$PYTHON_VERSION"
+    - export UV_PYTHON="$PYTHON_VERSION"
     - uv sync --group dev
     - uv run pytest -q
 
