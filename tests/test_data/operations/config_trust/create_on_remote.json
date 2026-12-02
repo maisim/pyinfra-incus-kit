@@ -1,9 +1,9 @@
 {
   "kwargs": {
     "certificate": "-----BEGIN CERTIFICATE-----\nQUJD\n-----END CERTIFICATE-----",
-    "certificate_name": "acme-ci",
+    "certificate_name": "tenant-ci",
     "projects": [
-      "acme"
+      "tenant"
     ],
     "remote": "my-remote"
   },
@@ -11,6 +11,6 @@
     "IncusCertificates": []
   },
   "commands": [
-    "printf %s '-----BEGIN CERTIFICATE-----\nQUJD\n-----END CERTIFICATE-----' | incus config trust add-certificate my-remote: - --name acme-ci --restricted --projects acme"
+    "printf %s '-----BEGIN CERTIFICATE-----\nQUJD\n-----END CERTIFICATE-----' | incus config trust add-certificate my-remote: - --name tenant-ci --restricted --projects tenant"
   ]
 }

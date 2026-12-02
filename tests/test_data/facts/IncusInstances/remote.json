@@ -1,7 +1,7 @@
 {
   "kwargs": {
-    "project": "acme",
+    "project": "tenant",
     "remote": "my-remote"
   },
-  "command": "incus list my-remote: --project acme --format json"
+  "command": "incus list my-remote: --project tenant --format json"
 }
