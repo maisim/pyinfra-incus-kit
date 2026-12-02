@@ -222,8 +222,8 @@ class IncusCertificates(FactBase):
     Returns a list of the certificates the server trusts.
 
     Each entry carries ``fingerprint``, ``name``, ``restricted``, ``projects`` and the
-    ``certificate`` itself, base64-encoded, which is what makes a trust relationship comparable
-    without a second call.
+    ``certificate`` itself, base64-encoded, which is what makes a trust relationship
+    comparable without a second call.
     """
 
     default = list

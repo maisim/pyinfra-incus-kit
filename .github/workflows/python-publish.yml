@@ -21,6 +21,11 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      UV_NO_SOURCES: "1"
+      # The stack runs 3.14. docformatter 1.7.8 no longer pulls untokenize, whose sdist does not
+      # build on it.
+      UV_PYTHON: "3.14"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,18 +36,17 @@ jobs:
         with:
           enable-cache: true
 
+      - name: Install Python 3.14
+        run: uv python install 3.14
+
       # Prove the public dependency graph before shipping it: no sibling checkout, no private
       # index, just what a PyPI consumer resolves.
       - name: Test against public PyPI
-        env:
-          UV_NO_SOURCES: "1"
         run: |
           uv sync --group dev
           uv run pytest -q
 
       - name: Build distributions
-        env:
-          UV_NO_SOURCES: "1"
         run: uv build
 
       - name: Check distributions

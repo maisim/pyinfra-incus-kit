@@ -173,7 +173,9 @@ class TestIncusConnector(unittest.TestCase):
 
     @patch("pyinfra_incus_kit.connectors.incus.LocalConnector")
     def test_put_file_streams_an_io_object_instead_of_buffering_it(self, mock_local):
-        """The payload never has to fit in memory: the copy reads in bounded chunks."""
+        """
+        The payload never has to fit in memory: the copy reads in bounded chunks.
+        """
         connector = IncusConnector(self.state, make_host(incus_name="mycontainer"))
         mock_local.return_value.run_shell_command.return_value = (True, MagicMock())
 
