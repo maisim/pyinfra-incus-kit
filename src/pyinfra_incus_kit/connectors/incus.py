@@ -161,11 +161,11 @@ class IncusConnector(BaseConnector):
     def disconnect(self) -> None:
         self.local.disconnect()
 
-    @override
+    # Not @override: public pyinfra 3.11 has no chain hooks yet
+    # (pyinfra-dev/pyinfra#1780). The fork's @chain connector calls these by duck typing.
     def get_runtime_id(self) -> str:
         return self._get_instance_name()
 
-    @override
     def wrap_exec_command(self, command: StringCommand, container_id: str) -> StringCommand:
         # `container_id` is this layer's runtime identifier, resolved by the chain through
         # get_runtime_id(): use it rather than resolving the instance name a second time.
