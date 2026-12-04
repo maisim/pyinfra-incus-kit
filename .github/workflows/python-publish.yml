@@ -1,39 +1,65 @@
-# Build and publish pyinfra-incus-kit to PyPI.
+# Continuous integration and release for pyinfra-incus-kit.
 #
-# Publishing is tag-driven: pushing a v* tag runs the test matrix, builds, publishes to PyPI via
-# Trusted Publishing, then creates the GitHub Release with the built artifacts. A manual workflow
-# dispatch only builds and tests, so the setup can be validated without publishing anything. The
-# tag push is the explicit release gate; no GitHub API token is needed outside the workflow.
+# - pushes to main and pull requests: lint, the Python test matrix, a build, and a wheel smoke test
+# - a v* tag: additionally publishes to PyPI through Trusted Publishing and creates the GitHub
+#   Release with the built artifacts
+# - workflow_dispatch only builds and tests, so the setup can be validated without publishing
 #
 # Trusted Publishing is the only PyPI credential: the publish job requests a short-lived OIDC
-# token, and PyPI maps it to the pending publisher configured for this repository, workflow and
-# environment. No PyPI token is stored in GitLab or GitHub.
+# token, and PyPI maps it to the pending publisher configured for this repository, workflow, and
+# environment. No PyPI token is stored anywhere.
 
-name: Publish Python package
+name: CI
 
 on:
   push:
+    branches: [main]
     tags: ["v*"]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  # Mirror pyinfra's supported range: it declares >=3.10,<4.0 and tests 3.10 through 3.14.
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+
+      - name: Install the development environment
+        run: uv sync --group dev
+
+      - name: Run the pre-commit checks
+        # pytest runs in its own job; keep this one focused on ruff, mypy, docformatter and secrets.
+        run: SKIP=pytest uv run prek run --all-files
+
+  # The release policy supports Python 3.11 through 3.14. pyinfra itself also supports 3.10,
+  # but this package does not.
   test:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
     env:
+      # No path sources remain; this keeps the public-PyPI graph honest if one is added back.
       UV_NO_SOURCES: "1"
       UV_PYTHON: ${{ matrix.python-version }}
     steps:
       - uses: actions/checkout@v7
         with:
-          # uv-dynamic-versioning derives the version from the git tags; a shallow clone has none.
           fetch-depth: 0
 
       - uses: astral-sh/setup-uv@v10.4.2
@@ -43,15 +69,15 @@ jobs:
       - name: Install Python ${{ matrix.python-version }}
         run: uv python install ${{ matrix.python-version }}
 
-      # Prove the public dependency graph before shipping it: no sibling checkout, no private
-      # index, just what a PyPI consumer resolves.
       - name: Test against public PyPI
         run: |
           uv sync --group dev
           uv run pytest -q
 
   build:
-    needs: test
+    needs:
+      - lint
+      - test
     runs-on: ubuntu-latest
     env:
       UV_NO_SOURCES: "1"
@@ -68,11 +94,45 @@ jobs:
       - name: Install Python 3.14
         run: uv python install 3.14
 
+      - name: Check the version matches the tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          tag="${GITHUB_REF_NAME#v}"
+          if [ "$version" != "$tag" ]; then
+            echo "pyproject.toml version $version does not match tag $GITHUB_REF_NAME" >&2
+            exit 1
+          fi
+          echo "version $version matches tag $GITHUB_REF_NAME"
+
       - name: Build distributions
         run: uv build
 
       - name: Check distributions
         run: uvx twine check dist/*
+
+      - name: Smoke-test the wheel
+        run: |
+          set -eu
+          project_version=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          uv venv --python 3.14 smoke-venv
+          uv pip install --python smoke-venv/bin/python dist/*.whl
+          uv pip check --python smoke-venv/bin/python
+          smoke-venv/bin/python - "$project_version" <<'PY'
+          import importlib.metadata as m
+          import sys
+
+          import pyinfra_incus_kit  # noqa: F401
+
+          expected = sys.argv[1]
+          installed = m.version("pyinfra-incus-kit")
+          assert installed == expected, (installed, expected)
+          eps = {e.name: e for e in m.entry_points(group="pyinfra.connectors")}
+          assert {"incus", "lxc"} <= eps.keys(), eps.keys()
+          for name in ("incus", "lxc"):
+              eps[name].load()
+          print("connectors:", sorted(eps))
+          PY
 
       - uses: actions/upload-artifact@v7
         with:
@@ -110,7 +170,7 @@ jobs:
       # The workflow's own token creates the release; no personal token is involved.
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: release-dists
           path: dist/
@@ -119,9 +179,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          if gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber -R "$GITHUB_REPOSITORY"
           else
-            gh release create "$GITHUB_REF_NAME" dist/* \
+            gh release create "$GITHUB_REF_NAME" dist/* -R "$GITHUB_REPOSITORY" \
               --title "$GITHUB_REF_NAME" --generate-notes
           fi
