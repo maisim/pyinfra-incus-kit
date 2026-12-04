@@ -1,18 +1,19 @@
 # Build and publish pyinfra-incus-kit to PyPI.
 #
-# PyPI is only published from a GitHub Release, never from a tag push: the release is the explicit
-# gate. A manual workflow dispatch only builds and tests, so the GitHub setup can be validated
-# without publishing anything.
+# Publishing is tag-driven: pushing a v* tag runs the test matrix, builds, publishes to PyPI via
+# Trusted Publishing, then creates the GitHub Release with the built artifacts. A manual workflow
+# dispatch only builds and tests, so the setup can be validated without publishing anything. The
+# tag push is the explicit release gate; no GitHub API token is needed outside the workflow.
 #
-# Trusted Publishing is the only credential: the job requests a short-lived OIDC token, and PyPI
-# maps it to the pending publisher configured for this repository, workflow and environment.
-# No PyPI token is stored in GitLab or GitHub.
+# Trusted Publishing is the only PyPI credential: the publish job requests a short-lived OIDC
+# token, and PyPI maps it to the pending publisher configured for this repository, workflow and
+# environment. No PyPI token is stored in GitLab or GitHub.
 
 name: Publish Python package
 
 on:
-  release:
-    types: [published]
+  push:
+    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
@@ -79,7 +80,7 @@ jobs:
           path: dist/
 
   publish-pypi:
-    if: github.event_name == 'release'
+    if: startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -96,3 +97,31 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: dist/
+          # A re-run of the same tag must not fail on the files already on PyPI.
+          skip-existing: true
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs:
+      - build
+      - publish-pypi
+    runs-on: ubuntu-latest
+    permissions:
+      # The workflow's own token creates the release; no personal token is involved.
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-dists
+          path: dist/
+
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* \
+              --title "$GITHUB_REF_NAME" --generate-notes
+          fi
