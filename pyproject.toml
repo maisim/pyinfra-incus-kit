@@ -1,7 +1,7 @@
 [project]
 name = "pyinfra-incus-kit"
-dynamic = ["version"]
-description = "pyinfra-incus-kit is a pyinfra deploy to install and configure incus"
+version = "0.2.0"
+description = "Incus connectors, operations, facts, and server deploy for pyinfra"
 authors = [
     { name = "Simon Maillard", email = "simon@ogesta.fr" }
 ]
@@ -9,15 +9,15 @@ dependencies = [
     # The connector API comes with no compatibility guarantees across major versions, so it is
     # bounded like pyinfra-docker does. 3.11.0 is the first release where check_preconditions
     # receives the fact's own arguments (#1988), which the facts below rely on. The chain hooks
-    # (get_runtime_id, wrap_exec_command) still have no public release: chaining over
+    # (get_runtime_id, wrap_exec_command) have no public release yet: chaining over
     # @ssh/.../@incus/... needs the interim fork wheel documented in the README until
     # pyinfra-dev/pyinfra#1780 ships.
-    "pyinfra>=3.11,<4.0",
-    # Imported directly for TypedDict/Unpack/override on the Python 3.10 floor.
+    "pyinfra>=3.11,<4",
+    # typing.override only reaches the standard library in Python 3.12; the floor is 3.11.
     "typing_extensions>=4.6",
 ]
 readme = "README.md"
-requires-python = ">= 3.10"
+requires-python = ">=3.11,<4.0"
 license = { text = "MIT" }
 
 keywords = ["pyinfra", "incus", "lxc", "infrastructure"]
@@ -27,9 +27,12 @@ classifiers = [
     "Intended Audience :: System Administrators",
     "License :: OSI Approved :: MIT License",
     "Operating System :: POSIX :: Linux",
-    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Typing :: Typed",
 ]
 
 [project.urls]
@@ -42,36 +45,22 @@ Changelog = "https://github.com/maisim/pyinfra-incus-kit/releases"
 incus = "pyinfra_incus_kit.connectors.incus:IncusConnector"
 lxc = "pyinfra_incus_kit.connectors.incus:LXCConnector"
 
-# The chain hooks this connector implements (get_runtime_id, wrap_exec_command) have no public
-# release yet: pyinfra-dev/pyinfra#1780 is still open. The local checkout carries them, and its
-# tags give it a real version (`3.11.2.post1`) that satisfies this project's `>=3.11` floor and
-# the same requirement coming from a sibling package. A git source would not do: it resolves to
-# `0.0.0.postN.dev0+<sha>`, which uv accepts for a project's own requirement but not for a
-# sibling's, and uv refuses two different URLs for one package anyway. CI has no sibling
-# checkout, so it resolves pyinfra from the registry instead - see `.gitlab-ci.yml`, and the tag
-# published from the mirror of the fork. Public consumers get chaining from the interim fork
-# wheel released on GitHub; see the README. Remove this section once #1780 ships: the floor then
-# becomes whatever release brought the hooks.
-[tool.uv.sources]
-pyinfra = { path = "../pyinfra", editable = true }
-
 [build-system]
-requires = ["hatchling", "uv-dynamic-versioning"]
+requires = ["hatchling"]
 build-backend = "hatchling.build"
-
-[tool.hatch.version]
-source = "uv-dynamic-versioning"
-
-[tool.uv-dynamic-versioning]
-# Without this, commits after a tag carry a local segment (0.1.0a1.post3.dev0+g28c1684),
-# and a local version cannot be published to a package index.
-metadata = false
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/pyinfra_incus_kit"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src/pyinfra_incus_kit", "README.md", "LICENSE", "pyproject.toml"]
+include = [
+    "src/pyinfra_incus_kit",
+    "README.md",
+    "LICENSE",
+    "pyproject.toml",
+    "pyinfra-metadata.toml",
+    "pyinfra-metadata-schema-1.0.0.json",
+]
 
 
 [tool.coverage.run]
@@ -87,16 +76,22 @@ directory = "htmlcov"
 
 [tool.ruff]
 line-length = 120
-target-version = "py310"
+target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "N"]
+
+[tool.mypy]
+python_version = "3.11"
+ignore_missing_imports = true
+check_untyped_defs = true
 
 [dependency-groups]
 dev = [
     "coverage>=7.16.2",
     "detect-secrets>=1.4.0",
-    "docformatter==1.7.5",  # 1.7.8 corrupted the fixtures in a sibling project
+    # 1.7.8 rather than 1.7.5: 1.7.5 pulls untokenize, whose sdist does not build on Python 3.14.
+    "docformatter==1.7.8",
     "mypy>=2.3.1",
     "prek>=0.5.4",
     "pytest>=9.1.1",
@@ -108,4 +103,8 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["tests",]
+testpaths = ["tests"]
+markers = [
+    "integration: requires a local incus daemon",
+    "slow: long-running lifecycle test",
+]

@@ -130,8 +130,8 @@ def test_preconditions_read_nothing_without_a_parent(fact_name):
 )
 def test_project_precondition_reads_the_named_remote(fact_name, parent_cls):
     """
-    The check must read the projects of the remote about to be listed: one that exists on the
-    local daemon but not on the named server would otherwise pass.
+    The check must read the projects of the remote about to be listed: one that exists on
+    the local daemon but not on the named server would otherwise pass.
     """
     fact = getattr(facts_module, fact_name)()
     calls = []

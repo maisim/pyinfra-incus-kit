@@ -2,9 +2,13 @@
 
 > **⚠️ ALPHA RELEASE**: This project is currently in the **Alpha** stage. The API, operation arguments, and features are subject to change at any time without backward compatibility. Do not use in production environments.
 
-> **Packaging status**: this repository is the source of truth and is public, but the package is
-> not on PyPI yet. The installation commands below apply to the first release; until then, install
-> from a checkout.
+> **Packaging status**: this repository is the source of truth and is public. Install the latest
+> release from PyPI; while the project is alpha, pin the version you use.
+
+[![CI](https://github.com/maisim/pyinfra-incus-kit/actions/workflows/python-publish.yml/badge.svg)](https://github.com/maisim/pyinfra-incus-kit/actions/workflows/python-publish.yml)
+[![PyPI](https://img.shields.io/pypi/v/pyinfra-incus-kit)](https://pypi.org/project/pyinfra-incus-kit/)
+[![Python versions](https://img.shields.io/pypi/pyversions/pyinfra-incus-kit)](https://pypi.org/project/pyinfra-incus-kit/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **pyinfra-incus-kit** provides connectors, operations, and facts to manage **Linux Containers (Incus / LXC)** using [pyinfra](https://pyinfra.com/).
 
@@ -14,7 +18,7 @@ It also includes a deploy script to **install and configure the Incus server** i
 
 - **Connectors**:
   - `@incus/instance`: Connect to local or remote Incus instances via `incus exec`.
-  - `@ssh/host/@incus/instance`: Chain through a remote host, running `incus` there instead of locally.
+  - `@ssh/host/@incus/instance`: Chain through a remote host, running `incus` there instead of locally (requires the pyinfra fork; see below).
   - `@lxc/instance`: Legacy LXC support.
 - **Operations**: Manage Incus resources idempotently:
   - Networks
@@ -25,6 +29,14 @@ It also includes a deploy script to **install and configure the Incus server** i
 - **Facts**: Query the state of Incus resources, and of the server itself.
 - **Deploy**: Install Incus server on a Debian host.
 
+## Requirements
+
+- Python 3.11–3.14 on the controller, and `pyinfra>=3.11,<4`.
+- The `incus` CLI configured on the controller for `@incus` and `@lxc`.
+- For `deploy_incus`: a Debian 13 host with root or sudo access.
+- For `@ssh/.../@incus/...` chaining: the interim pyinfra fork (see below); public pyinfra 3.11
+  has no `@chain` connector yet.
+
 ## Installation
 
 ```bash
@@ -32,6 +44,8 @@ pip install pyinfra-incus-kit
 # or
 uv add pyinfra-incus-kit
 ```
+
+The PyPI name `pyinfra-incus` belongs to an unrelated project; install `pyinfra-incus-kit`.
 
 ## Usage
 
@@ -55,7 +69,11 @@ pyinfra @incus --limit 5 exec -- hostname
 pyinfra @incus/my-remote: --limit 5 exec -- hostname
 ```
 
-#### Remote instances over SSH
+#### Remote instances over SSH (requires the pyinfra fork)
+
+Public pyinfra 3.11 has no `@chain` connector, so this syntax is not available out of the box. The
+package itself runs on public pyinfra; only this feature needs the interim fork
+([pyinfra-dev/pyinfra#1780](https://github.com/pyinfra-dev/pyinfra/pull/1780)).
 
 If you want to manage containers on a remote server **without** exposing the Incus API or installing the client locally, use `@incus` as an inner layer of the `@chain` connector - it then runs on the remote host rather than locally:
 
@@ -204,18 +222,22 @@ or its connector data; facts and operations read it from the host data, then fro
 See [examples/](examples/) for test scripts and use cases.
 
 ```bash
-# Run tests
-uv run pytest
-
-# Run type checking
-uv run mypy src/
+uv sync --group dev
+uv run pytest -q
+uv run mypy --config-file=pyproject.toml src
+uv run prek run --all-files
+uv build
+uvx twine check dist/*
 ```
+
+The integration tests (real `incus` daemon) skip when the CLI is absent; run them with
+`uv run pytest -m integration` on a host that has it.
 
 ## Links
 
 - [Repository](https://github.com/maisim/pyinfra-incus-kit)
 - [Issues](https://github.com/maisim/pyinfra-incus-kit/issues)
-- [PyPI](https://pypi.org/project/pyinfra-incus-kit/) (pending)
+- [PyPI](https://pypi.org/project/pyinfra-incus-kit/)
 
 ## License
 

@@ -27,8 +27,8 @@ repos:
         language: system
         types_or: [python, markdown]
       # mypy - lint-like type checking, run through uv so it checks against the project's
-      # environment: pyinfra comes from the branch carrying the chain API ([tool.uv.sources]),
-      # which no release provides yet, and the connector subclasses it.
+      # environment (public pyinfra 3.11). The two chain hooks are intentionally not @override:
+      # no public release defines them yet (pyinfra-dev/pyinfra#1780).
       - id: mypy
         name: mypy
         entry: uv run mypy --config-file=pyproject.toml src
