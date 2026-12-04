@@ -220,3 +220,54 @@ def test_a_certificate_reaches_the_shell_as_one_argument():
 
     assert commands[0].startswith("printf %s '-----BEGIN CERTIFICATE-----\n")
     assert commands[0].endswith("--name tenant-ci --restricted")
+
+
+# ── Shell quoting ───────────────────────────────────────────────────────
+
+
+def _commands(operation, **kwargs):
+    host = FakeHost()
+    host.get_fact.side_effect = lambda *args, **kw: {}
+
+    with patch.object(operations, "host", host):
+        return [
+            command.get_raw_value() if hasattr(command, "get_raw_value") else str(command)
+            for command in operation.__wrapped__(**kwargs)
+        ]
+
+
+def test_an_instance_name_reaches_the_shell_as_one_word():
+    assert _commands(operations.instance, instance="acme;id", wait_until_ready=False) == [
+        "incus launch images:debian/13 'acme;id'"
+    ]
+
+
+def test_a_remote_qualified_instance_is_quoted_as_one_word():
+    assert _commands(operations.instance, instance="acme;id", remote="lx4", wait_until_ready=False) == [
+        "incus launch images:debian/13 'lx4:acme;id'"
+    ]
+
+
+def test_instance_stop_and_delete_quote_the_name():
+    host = FakeHost()
+    host.get_fact.side_effect = lambda *args, **kw: {"acme;id": {"status": "Running"}}
+
+    with patch.object(operations, "host", host):
+        commands = [
+            command.get_raw_value() for command in operations.instance.__wrapped__(instance="acme;id", present=False)
+        ]
+
+    assert commands == ["incus stop 'acme;id' --force", "incus delete 'acme;id'"]
+
+
+def test_the_wait_message_cannot_execute_the_instance_name():
+    commands = _commands(operations.instance, instance="acme$(id)")
+
+    assert commands[0] == "incus launch images:debian/13 'acme$(id)'"
+    assert "incus exec 'acme$(id)'" in commands[1]
+    assert "echo 'timed out waiting for acme$(id) to become ready'" in commands[1]
+
+
+def test_project_and_storage_names_are_quoted():
+    assert _commands(operations.project, project="acme;id") == ["incus project create 'acme;id'"]
+    assert _commands(operations.storage_pool, pool="acme;id", driver="dir") == ["incus storage create 'acme;id' dir"]

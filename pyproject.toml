@@ -1,6 +1,6 @@
 [project]
 name = "pyinfra-incus-kit"
-version = "0.2.0"
+version = "0.2.1"
 description = "Incus connectors, operations, facts, and server deploy for pyinfra"
 authors = [
     { name = "Simon Maillard", email = "simon@ogesta.fr" }

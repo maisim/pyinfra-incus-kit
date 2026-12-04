@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1
+
+- Shell-command construction quotes every caller-supplied name: instance, image, profiles, device
+  specs, projects, networks, storage pools and volumes. A name containing `;`, spaces or `$(...)`
+  reaches `incus` as one literal argument instead of being executed by the shell.
+- The instance readiness timeout message is quoted too, so the instance name cannot run there.
+- Fact commands quote project and pool names, and the remote prefix.
+
 ## 0.2.0
 
 First public PyPI release; supersedes the private GitLab-registry 0.1.x builds.

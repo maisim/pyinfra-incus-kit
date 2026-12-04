@@ -148,3 +148,16 @@ def test_pool_precondition_reads_the_named_remote():
     fact.check_preconditions(FakeState(), host_reading([], calls), pool="zpool1", remote="my-remote")
 
     assert calls == [(facts_module.IncusStoragePools, {"remote": "my-remote"})]
+
+
+# ── Shell quoting ───────────────────────────────────────────────────────
+
+
+def test_fact_commands_quote_project_and_pool():
+    assert facts_module.IncusInstances().command(project="acme;id") == ("incus list --project 'acme;id' --format json")
+    assert facts_module.IncusProfiles().command(project="acme;id") == (
+        "incus profile list --project 'acme;id' --format json"
+    )
+    assert facts_module.IncusStorageVolumes().command(pool="acme;id") == (
+        "incus storage volume list 'acme;id' --format json"
+    )
