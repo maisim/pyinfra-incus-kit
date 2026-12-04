@@ -26,7 +26,7 @@ stages:
 default:
   # Trixie rather than bookworm: uv stopped publishing bookworm variants, so that tag has not been
   # rebuilt since February 2026 and still carries uv 0.9.30, where trixie ships 0.12.19.
-  image: ghcr.io/astral-sh/uv:python3.12-trixie-slim
+  image: ghcr.io/astral-sh/uv:python3.14-trixie-slim
   cache:
     key:
       files:
@@ -59,9 +59,16 @@ lint:
     - uv sync --group dev
     - uv run prek run --all-files
 
+# pyinfra declares >=3.10,<4.0 and tests 3.10 through 3.14; test the same range here, with the
+# image's 3.14 as the primary. `uv python install` provides the older interpreters.
 test:
   stage: test
+  parallel:
+    matrix:
+      - PYTHON_VERSION: ["3.10", "3.11", "3.12", "3.13", "3.14"]
   script:
+    - uv python install "$PYTHON_VERSION"
+    - export UV_PYTHON="$PYTHON_VERSION"
     - uv sync --group dev
     - uv run pytest -q
 
@@ -102,7 +109,7 @@ smoke:
   script:
     - unset UV_INDEX UV_INDEX_GITLAB_PYINFRA_USERNAME UV_INDEX_GITLAB_PYINFRA_PASSWORD
     - WHEEL=$(ls dist/pyinfra_incus_kit-*.whl)
-    - uv venv --python 3.12 smoke-venv
+    - uv venv --python 3.14 smoke-venv
     - uv pip install --python smoke-venv/bin/python --index-strategy first-index "$WHEEL"
     - uv pip check --python smoke-venv/bin/python
     - smoke-venv/bin/python -c "import importlib.metadata as m, pyinfra_incus_kit; names = {e.name for e in m.entry_points(group='pyinfra.connectors')}; assert {'incus', 'lxc'} <= names, names; print('connectors:', sorted(names))"

@@ -177,9 +177,9 @@ def test_a_trusted_certificate_is_left_alone():
     """
     The path that matters on a re-run: nothing to do.
 
-    Incus reports the certificate as a full PEM document while this module compares payloads, so a
-    raw equality test is never true — the certificate was removed and re-added on every run, a
-    window with no trust and a change report that said nothing.
+    Incus reports the certificate as a full PEM document while this module compares
+    payloads, so a raw equality test is never true — the certificate was removed and re-
+    added on every run, a window with no trust and a change report that said nothing.
     """
     certificate = "-----BEGIN CERTIFICATE-----\nQUJD\n-----END CERTIFICATE-----"
     host = FakeHost()

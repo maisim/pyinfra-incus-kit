@@ -428,8 +428,8 @@ def _add_certificate(
     Build the ``config trust add-certificate`` command for one certificate.
 
     The certificate goes in over stdin — ``-`` reads it there — so it never appears in the
-    command line, nor in the process list of the target. Every value is quoted: a PEM is several
-    lines, and the shell would otherwise read each line as its own command.
+    command line, nor in the process list of the target. Every value is quoted: a PEM is
+    several lines, and the shell would otherwise read each line as its own command.
     """
     command = StringCommand(
         "printf",
