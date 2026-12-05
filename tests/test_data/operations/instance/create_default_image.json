@@ -7,6 +7,6 @@
   },
   "commands": [
     "incus launch images:debian/13 c3",
-    "for i in $(seq 1 60); do incus exec c3 -- true >/dev/null 2>&1 && exit 0; sleep 1; done; echo \"timed out waiting for c3 to become ready\" >&2; exit 1"
+    "for i in $(seq 1 60); do incus exec c3 -- true >/dev/null 2>&1 && exit 0; sleep 1; done; echo 'timed out waiting for c3 to become ready' >&2; exit 1"
   ]
 }

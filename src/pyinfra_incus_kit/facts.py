@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import shlex
 from typing import Iterable
 
 from pyinfra.api import FactBase
@@ -100,7 +101,14 @@ class IncusStorageVolumes(FactBase):
 
     def command(self, pool: str, remote: str | None = None):
         # The pool carries the remote: `incus storage volume list [<remote>:]<pool>`.
-        args = ["incus", "storage", "volume", "list", qualify(pool, resolve_remote(remote)), "--format json"]
+        args = [
+            "incus",
+            "storage",
+            "volume",
+            "list",
+            shlex.quote(qualify(pool, resolve_remote(remote))),
+            "--format json",
+        ]
         return " ".join(args)
 
     def check_preconditions(self, state, host, pool=None, remote=None) -> str | None:
@@ -120,7 +128,7 @@ class IncusProfiles(FactBase):
     def command(self, project: str | None = None, remote: str | None = None) -> str:
         args = ["incus", "profile", "list", *remote_arg(resolve_remote(remote))]
         if project:
-            args += ["--project", project]
+            args += ["--project", shlex.quote(project)]
         args.append("--format json")
         return " ".join(args)
 
@@ -164,7 +172,7 @@ class IncusInstances(FactBase):
     def command(self, project: str | None = None, remote: str | None = None) -> str:
         args = ["incus", "list", *remote_arg(resolve_remote(remote))]
         if project:
-            args += ["--project", project]
+            args += ["--project", shlex.quote(project)]
         args.append("--format json")
         return " ".join(args)
 
@@ -208,7 +216,7 @@ class IncusServerInfo(FactBase):
     default = dict
 
     def command(self, remote: str | None = None) -> str:
-        return f"incus query {qualify('/1.0', resolve_remote(remote))}"
+        return f"incus query {shlex.quote(qualify('/1.0', resolve_remote(remote)))}"
 
     def requires_command(self, **kwargs) -> str:
         return "incus"

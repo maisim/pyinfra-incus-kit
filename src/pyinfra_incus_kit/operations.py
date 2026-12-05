@@ -36,11 +36,11 @@ def network(network: str, config: dict | None = None, present: bool = True, remo
 
     if present:
         if current_network is None:
-            cmd_parts = ["incus", "network", "create", target]
+            cmd_parts = ["incus", "network", "create", shlex.quote(target)]
 
             if config:
                 for key, value in config.items():
-                    cmd_parts.append(f"{key}={shlex.quote(str(value))}")
+                    cmd_parts.append(f"{shlex.quote(key)}={shlex.quote(str(value))}")
 
             yield StringCommand(" ".join(cmd_parts))
         else:
@@ -49,10 +49,12 @@ def network(network: str, config: dict | None = None, present: bool = True, remo
                 current_config = current_network.get("config", {})
                 for key, value in config.items():
                     if current_config.get(key) != str(value):
-                        yield StringCommand(f"incus network set {target} {key}={shlex.quote(str(value))}")
+                        yield StringCommand(
+                            f"incus network set {shlex.quote(target)} {shlex.quote(key)}={shlex.quote(str(value))}"
+                        )
     else:
         if current_network:
-            yield StringCommand(f"incus network delete {target}")
+            yield StringCommand(f"incus network delete {shlex.quote(target)}")
         else:
             host.noop(f"Network {network} does not exist")
 
@@ -84,9 +86,9 @@ def project(project: str, config: dict | None = None, present: bool = True, remo
 
     if present:
         if current_project is None:
-            command = f"incus project create {target}"
+            command = f"incus project create {shlex.quote(target)}"
             for key, value in wanted.items():
-                command += f" --config {key}={shlex.quote(value)}"
+                command += f" --config {shlex.quote(key)}={shlex.quote(value)}"
             yield StringCommand(command)
             return
 
@@ -94,13 +96,13 @@ def project(project: str, config: dict | None = None, present: bool = True, remo
         differing = {key: value for key, value in wanted.items() if current_config.get(key) != value}
 
         if differing:
-            pairs = " ".join(f"{key}={shlex.quote(value)}" for key, value in differing.items())
-            yield StringCommand(f"incus project set {target} {pairs}")
+            pairs = " ".join(f"{shlex.quote(key)}={shlex.quote(value)}" for key, value in differing.items())
+            yield StringCommand(f"incus project set {shlex.quote(target)} {pairs}")
         else:
             host.noop(f"Incus project {project} exists and is up to date")
     else:
         if current_project:
-            yield StringCommand(f"incus project delete {target}")
+            yield StringCommand(f"incus project delete {shlex.quote(target)}")
         else:
             host.noop(f"Incus project {project} does not exist")
 
@@ -133,7 +135,7 @@ def storage_pool(
             if not driver:
                 raise OperationError("Driver is required to create a storage pool")
 
-            cmd = f"incus storage create {target} {driver}"
+            cmd = f"incus storage create {shlex.quote(target)} {shlex.quote(driver)}"
             if source:
                 cmd += f" source={shlex.quote(source)}"
             yield StringCommand(cmd)
@@ -141,7 +143,7 @@ def storage_pool(
             host.noop(f"Incus storage pool {pool} exists")
     else:
         if current_pool:
-            yield StringCommand(f"incus storage delete {target}")
+            yield StringCommand(f"incus storage delete {shlex.quote(target)}")
         else:
             host.noop(f"Incus storage pool {pool} does not exist")
 
@@ -175,14 +177,21 @@ def storage_volume(
 
     if present:
         if current_volume is None:
-            cmd_parts = ["incus", "storage", "volume", "create", target_pool, volume]
+            cmd_parts = [
+                "incus",
+                "storage",
+                "volume",
+                "create",
+                shlex.quote(target_pool),
+                shlex.quote(volume),
+            ]
 
             if content_type:
-                cmd_parts.append(f"--type={content_type}")
+                cmd_parts.append(f"--type={shlex.quote(content_type)}")
 
             if config:
                 for key, value in config.items():
-                    cmd_parts.append(f"{key}={shlex.quote(str(value))}")
+                    cmd_parts.append(f"{shlex.quote(key)}={shlex.quote(str(value))}")
 
             yield StringCommand(" ".join(cmd_parts))
         else:
@@ -192,13 +201,14 @@ def storage_volume(
                 for key, value in config.items():
                     if current_config.get(key) != str(value):
                         yield StringCommand(
-                            f"incus storage volume set {target_pool} {volume} {key}={shlex.quote(str(value))}"
+                            f"incus storage volume set {shlex.quote(target_pool)} "
+                            f"{shlex.quote(volume)} {shlex.quote(key)}={shlex.quote(str(value))}"
                         )
 
             host.noop(f"Incus storage volume {volume} exists in pool {pool}")
     else:
         if current_volume:
-            yield StringCommand(f"incus storage volume delete {target_pool} {volume}")
+            yield StringCommand(f"incus storage volume delete {shlex.quote(target_pool)} {shlex.quote(volume)}")
         else:
             host.noop(f"Incus storage volume {volume} does not exist in pool {pool}")
 
@@ -231,10 +241,13 @@ def profile(
 
     if present:
         if current_profile is None:
-            yield StringCommand(f"incus profile create{project_flag} {target}")
+            yield StringCommand(f"incus profile create{project_flag} {shlex.quote(target)}")
             if config:
                 for key, value in config.items():
-                    yield StringCommand(f"incus profile set{project_flag} {target} {key}={shlex.quote(str(value))}")
+                    yield StringCommand(
+                        f"incus profile set{project_flag} {shlex.quote(target)} "
+                        f"{shlex.quote(key)}={shlex.quote(str(value))}"
+                    )
             if devices:
                 for dev_name, dev_config in devices.items():
                     dev_config = dict(dev_config)  # avoid mutating caller's dict
@@ -242,9 +255,12 @@ def profile(
                     if not dev_type:
                         raise OperationError(f"Device type required to add device {dev_name} to profile {profile}")
 
-                    cmd = f"incus profile device add{project_flag} {target} {dev_name} {dev_type}"
+                    cmd = (
+                        f"incus profile device add{project_flag} {shlex.quote(target)} "
+                        f"{shlex.quote(dev_name)} {shlex.quote(dev_type)}"
+                    )
                     for k, v in dev_config.items():
-                        cmd += f" {k}={shlex.quote(str(v))}"
+                        cmd += f" {shlex.quote(k)}={shlex.quote(str(v))}"
                     yield StringCommand(cmd)
         else:
             changed = False
@@ -255,7 +271,10 @@ def profile(
                 for key, value in config.items():
                     if profile_config.get(key) != str(value):
                         changed = True
-                        yield StringCommand(f"incus profile set{project_flag} {target} {key}={shlex.quote(str(value))}")
+                        yield StringCommand(
+                            f"incus profile set{project_flag} {shlex.quote(target)} "
+                            f"{shlex.quote(key)}={shlex.quote(str(value))}"
+                        )
 
             # Update devices: add missing ones, set differing keys on existing ones
             if devices:
@@ -267,9 +286,12 @@ def profile(
                     if current_dev is None:
                         if not dev_type:
                             raise OperationError(f"Device type required to add device {dev_name} to profile {profile}")
-                        cmd = f"incus profile device add{project_flag} {target} {dev_name} {dev_type}"
+                        cmd = (
+                            f"incus profile device add{project_flag} {shlex.quote(target)} "
+                            f"{shlex.quote(dev_name)} {shlex.quote(dev_type)}"
+                        )
                         for k, v in dev_config.items():
-                            cmd += f" {k}={shlex.quote(str(v))}"
+                            cmd += f" {shlex.quote(k)}={shlex.quote(str(v))}"
                         changed = True
                         yield StringCommand(cmd)
                     else:
@@ -281,18 +303,24 @@ def profile(
                         # or any value differs.
                         if desired != current_without_type:
                             changed = True
-                            yield StringCommand(f"incus profile device remove{project_flag} {target} {dev_name}")
+                            yield StringCommand(
+                                f"incus profile device remove{project_flag} "
+                                f"{shlex.quote(target)} {shlex.quote(dev_name)}"
+                            )
                             effective_type = dev_type or current_dev.get("type", "none")
-                            cmd = f"incus profile device add{project_flag} {target} {dev_name} {effective_type}"
+                            cmd = (
+                                f"incus profile device add{project_flag} {shlex.quote(target)} "
+                                f"{shlex.quote(dev_name)} {shlex.quote(effective_type)}"
+                            )
                             for k, v in dev_config.items():
-                                cmd += f" {k}={shlex.quote(str(v))}"
+                                cmd += f" {shlex.quote(k)}={shlex.quote(str(v))}"
                             yield StringCommand(cmd)
 
             if not changed:
                 host.noop(f"Incus profile {profile} exists and is up to date")
     else:
         if current_profile:
-            yield StringCommand(f"incus profile delete{project_flag} {target}")
+            yield StringCommand(f"incus profile delete{project_flag} {shlex.quote(target)}")
         else:
             host.noop(f"Incus profile {profile} does not exist")
 
@@ -347,13 +375,18 @@ def instance(
 
     def _wait_cmd() -> StringCommand:
         # Poll `incus exec` until it succeeds. Uses /bin/true so we don't depend on
-        # any specific binary being present in the image.
+        # any specific binary being present in the image. Every interpolated value is a shell
+        # argument (or quoted text for echo), so a name cannot break out of the command.
+        message = shlex.quote(f"timed out waiting for {instance} to become ready")
+        # `wait_timeout` is typed int but quoted rather than coerced: a float still worked in
+        # `seq`, and a hostile string fails as an argument instead of being truncated.
+        timeout = shlex.quote(str(wait_timeout))
         return StringCommand(
-            f"for i in $(seq 1 {wait_timeout}); do "
+            f"for i in $(seq 1 {timeout}); do "
             f"incus exec{project_flag} {shlex.quote(target)} -- true >/dev/null 2>&1 && exit 0; "
             f"sleep 1; "
             f"done; "
-            f'echo "timed out waiting for {instance} to become ready" >&2; exit 1'
+            f"echo {message} >&2; exit 1"
         )
 
     if present:
@@ -361,19 +394,23 @@ def instance(
             cmd = f"incus launch{project_flag}"
             if vm:
                 cmd += " --vm"
-            cmd += f" {image} {target}"
+            cmd += f" {shlex.quote(image)} {shlex.quote(target)}"
             if profiles:
                 for prof in profiles:
-                    cmd += f" --profile {prof}"
+                    cmd += f" --profile {shlex.quote(prof)}"
 
             if config:
                 for key, value in config.items():
-                    cmd += f" --config {key}={shlex.quote(str(value))}"
+                    cmd += f" --config {shlex.quote(key)}={shlex.quote(str(value))}"
 
             if devices:
                 for dev_name, dev_config in devices.items():
                     parts = [f"{k}={v}" for k, v in dev_config.items()]
-                    cmd += f" --device {shlex.quote(dev_name)},{','.join(parts)}"
+                    # `--device name,key=value,...` is one shell word: quoting protects it from
+                    # the shell. Incus still splits the spec on its commas, so a device name or
+                    # value cannot contain one; that is the CLI syntax, not a quoting gap.
+                    spec = shlex.quote(f"{dev_name},{','.join(parts)}")
+                    cmd += f" --device {spec}"
 
             yield StringCommand(cmd)
             if wait_until_ready and running:
@@ -384,10 +421,10 @@ def instance(
             status = current_instance.get("status")
             started = False
             if running and status != "Running":
-                yield StringCommand(f"incus start{project_flag} {target}")
+                yield StringCommand(f"incus start{project_flag} {shlex.quote(target)}")
                 started = True
             elif not running and status == "Running":
-                yield StringCommand(f"incus stop{project_flag} {target}")
+                yield StringCommand(f"incus stop{project_flag} {shlex.quote(target)}")
 
             if wait_until_ready and running and started:
                 yield _wait_cmd()
@@ -397,8 +434,8 @@ def instance(
     else:
         if current_instance:
             if current_instance.get("status") == "Running":
-                yield StringCommand(f"incus stop{project_flag} {target} --force")
-            yield StringCommand(f"incus delete{project_flag} {target}")
+                yield StringCommand(f"incus stop{project_flag} {shlex.quote(target)} --force")
+            yield StringCommand(f"incus delete{project_flag} {shlex.quote(target)}")
         else:
             host.noop(f"Incus instance {instance} does not exist")
 
@@ -486,7 +523,14 @@ def config_trust(
 
     if not present:
         if current:
-            yield StringCommand("incus", "config", "trust", "remove", *remote_arg(remote), current["fingerprint"])
+            yield StringCommand(
+                "incus",
+                "config",
+                "trust",
+                "remove",
+                *remote_arg(remote),
+                shlex.quote(str(current["fingerprint"])),
+            )
         else:
             host.noop(f"Certificate {certificate_name} is not trusted")
         return
@@ -506,5 +550,12 @@ def config_trust(
         host.noop(f"Certificate {certificate_name} is trusted and up to date")
         return
 
-    yield StringCommand("incus", "config", "trust", "remove", *remote_arg(remote), current["fingerprint"])
+    yield StringCommand(
+        "incus",
+        "config",
+        "trust",
+        "remove",
+        *remote_arg(remote),
+        shlex.quote(str(current["fingerprint"])),
+    )
     yield _add_certificate(certificate, certificate_name, restricted, projects, remote)

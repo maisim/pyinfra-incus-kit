@@ -10,6 +10,7 @@ that holds nothing but the client — no daemon, no SSH.
 from __future__ import annotations
 
 import os
+import shlex
 
 
 def qualify(name: str, remote: str | None) -> str:
@@ -38,7 +39,7 @@ def remote_arg(remote: str | None) -> list[str]:
 
     + param remote: remote to address, if any.
     """
-    return [f"{remote}:"] if remote else []
+    return [f"{shlex.quote(remote)}:"] if remote else []
 
 
 def resolve_remote(remote: str | None = None) -> str | None:
