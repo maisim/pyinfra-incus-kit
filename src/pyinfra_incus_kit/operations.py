@@ -378,8 +378,11 @@ def instance(
         # any specific binary being present in the image. Every interpolated value is a shell
         # argument (or quoted text for echo), so a name cannot break out of the command.
         message = shlex.quote(f"timed out waiting for {instance} to become ready")
+        # `wait_timeout` is typed int but quoted rather than coerced: a float still worked in
+        # `seq`, and a hostile string fails as an argument instead of being truncated.
+        timeout = shlex.quote(str(wait_timeout))
         return StringCommand(
-            f"for i in $(seq 1 {int(wait_timeout)}); do "
+            f"for i in $(seq 1 {timeout}); do "
             f"incus exec{project_flag} {shlex.quote(target)} -- true >/dev/null 2>&1 && exit 0; "
             f"sleep 1; "
             f"done; "
@@ -403,8 +406,9 @@ def instance(
             if devices:
                 for dev_name, dev_config in devices.items():
                     parts = [f"{k}={v}" for k, v in dev_config.items()]
-                    # `--device name,key=value,...` is one shell word: quote the whole spec, or
-                    # a value containing a space, comma or semicolon changes the command.
+                    # `--device name,key=value,...` is one shell word: quoting protects it from
+                    # the shell. Incus still splits the spec on its commas, so a device name or
+                    # value cannot contain one; that is the CLI syntax, not a quoting gap.
                     spec = shlex.quote(f"{dev_name},{','.join(parts)}")
                     cmd += f" --device {spec}"
 
@@ -519,7 +523,14 @@ def config_trust(
 
     if not present:
         if current:
-            yield StringCommand("incus", "config", "trust", "remove", *remote_arg(remote), current["fingerprint"])
+            yield StringCommand(
+                "incus",
+                "config",
+                "trust",
+                "remove",
+                *remote_arg(remote),
+                shlex.quote(str(current["fingerprint"])),
+            )
         else:
             host.noop(f"Certificate {certificate_name} is not trusted")
         return
@@ -539,5 +550,12 @@ def config_trust(
         host.noop(f"Certificate {certificate_name} is trusted and up to date")
         return
 
-    yield StringCommand("incus", "config", "trust", "remove", *remote_arg(remote), current["fingerprint"])
+    yield StringCommand(
+        "incus",
+        "config",
+        "trust",
+        "remove",
+        *remote_arg(remote),
+        shlex.quote(str(current["fingerprint"])),
+    )
     yield _add_certificate(certificate, certificate_name, restricted, projects, remote)

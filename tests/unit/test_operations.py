@@ -271,3 +271,66 @@ def test_the_wait_message_cannot_execute_the_instance_name():
 def test_project_and_storage_names_are_quoted():
     assert _commands(operations.project, project="acme;id") == ["incus project create 'acme;id'"]
     assert _commands(operations.storage_pool, pool="acme;id", driver="dir") == ["incus storage create 'acme;id' dir"]
+
+
+def test_network_names_and_config_are_quoted():
+    assert _commands(operations.network, network="acme;id", config={"limits;id": "x;y"}) == [
+        "incus network create 'acme;id' 'limits;id'='x;y'"
+    ]
+
+
+def test_storage_volume_names_are_quoted():
+    assert _commands(operations.storage_volume, volume="vol;id", pool="pool;id") == [
+        "incus storage volume create 'pool;id' 'vol;id'"
+    ]
+
+
+def test_profile_and_device_names_are_quoted():
+    commands = _commands(
+        operations.profile,
+        profile="prof;id",
+        devices={"dev;id": {"type": "disk", "path": "/mnt;x"}},
+    )
+
+    assert commands == [
+        "incus profile create 'prof;id'",
+        "incus profile device add 'prof;id' 'dev;id' disk path='/mnt;x'",
+    ]
+
+
+def test_instance_config_keys_are_quoted():
+    assert _commands(
+        operations.instance,
+        instance="acme",
+        config={"limits;id": "1"},
+        wait_until_ready=False,
+    ) == ["incus launch images:debian/13 acme --config 'limits;id'=1"]
+
+
+def test_a_remote_with_metacharacters_is_quoted():
+    assert _commands(operations.instance, instance="acme", remote="lx;id", wait_until_ready=False) == [
+        "incus launch images:debian/13 'lx;id:acme'"
+    ]
+
+
+def test_the_removed_certificate_fingerprint_is_quoted():
+    host = FakeHost()
+    host.get_fact.side_effect = lambda *args, **kw: [{"name": "tenant-ci", "fingerprint": "abc;id"}]
+
+    with patch.object(operations, "host", host):
+        commands = [
+            str(command)
+            for command in operations.config_trust.__wrapped__(
+                certificate="-----BEGIN CERTIFICATE-----\nQUJD\n-----END CERTIFICATE-----",
+                certificate_name="tenant-ci",
+                present=False,
+            )
+        ]
+
+    assert commands == ["incus config trust remove 'abc;id'"]
+
+
+def test_a_fractional_timeout_keeps_its_value():
+    commands = _commands(operations.instance, instance="acme", wait_timeout=1.5)
+
+    assert "$(seq 1 1.5)" in commands[1]
